@@ -1,0 +1,3619 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Nota la Masă</title>
+<style>
+    :root {
+        --bg: #f0f2f5;
+        --container-bg: #ffffff;
+        --card-bg: #f8f9fa;
+        --text: #1c1e21;
+        --primary: #1a73e8;
+        --primary-dark: #0d47a1;
+        --success: #25d366;
+        --danger: #d32f2f;
+        --warning: #fb8c00;
+        --accent2: #8e24aa;
+        --border: #e4e6eb;
+        --timer-bg: #111827;
+        --glow-color: #00e5ff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body {
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg);
+        margin: 0;
+        padding: 10px;
+        padding-bottom: 90px;
+        color: var(--text);
+        transition: background-color .25s, color .25s;
+    }
+
+    .notes-fixed {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 900;
+        width: 100%;
+        background: #fff8e1;
+        border-bottom: 2px solid #ffca28;
+        padding: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .notes-inner { width: 100%; max-width: 480px; margin: 0 auto; }
+    .notes-title { font-weight: bold; font-size: 12.5px; color: #7a5b00; margin-bottom: 6px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
+    .btn-notes-close { flex-shrink: 0; border: none; background: rgba(0,0,0,0.08); color: #7a5b00; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; cursor: pointer; line-height: 1; }
+    .notes-reopen-tab {
+        display: none;
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        z-index: 900;
+        width: 34px;
+        height: 34px;
+        background: #ffca28;
+        color: #1c1e21;
+        border: none;
+        border-radius: 50%;
+        font-size: 16px;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+    .notes-hint { font-size: 10px; color: #8a6d00; font-weight: normal; }
+    .notes-textarea {
+        width: 100%;
+        min-height: 60px;
+        max-height: 140px;
+        padding: 8px;
+        border: 1px solid #ffca28;
+        border-radius: 8px;
+        font-size: 13px;
+        font-family: inherit;
+        resize: vertical;
+        background: #ffffff;
+    }
+    .notes-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .btn-notes { flex: 1; border: none; padding: 8px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .btn-notes-copy { background: #ffca28; color: #1c1e21; }
+    .btn-notes-clear { background: #e0e0e0; color: #444; }
+
+    /* Bara de utilitati (Undo/Redo/Setari) - in fluxul normal al paginii, NU fixa/flotanta */
+    .utility-bar { display: flex; gap: 6px; margin-bottom: 10px; }
+    .btn-utility {
+        flex: 1;
+        border: 1px solid var(--border);
+        background: var(--card-bg);
+        color: var(--text);
+        padding: 8px 4px;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 11px;
+        cursor: pointer;
+    }
+    .btn-utility:disabled { opacity: 0.4; cursor: default; }
+    .btn-utility-settings { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+
+    /* Paleta de culori si roata stil Blender */
+    .swatch-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .swatch-row { display: flex; align-items: center; gap: 8px; }
+    .swatch-row .num { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 10.5px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+    .swatch-row label { flex: 1; font-size: 11.5px; color: var(--text); }
+    .color-swatch { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--border); cursor: pointer; padding: 0; }
+    .color-swatch.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+    .wheel-picker { text-align: center; padding-top: 8px; border-top: 1px dashed var(--border); }
+    .wheel-wrap { position: relative; width: 200px; height: 200px; margin: 0 auto 14px auto; }
+    .wheel-wrap canvas { border-radius: 50%; touch-action: none; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+    .wheel-marker {
+        position: absolute;
+        width: 16px; height: 16px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 1px 4px rgba(0,0,0,.4);
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        left: 100px; top: 100px;
+    }
+    .value-slider { position: relative; width: 200px; height: 24px; margin: 0 auto 10px auto; border-radius: 12px; touch-action: none; cursor: pointer; }
+    .value-handle {
+        position: absolute;
+        top: -3px;
+        width: 22px; height: 30px;
+        margin-left: -11px;
+        border-radius: 6px;
+        background: #fff;
+        border: 2px solid #333;
+        box-shadow: 0 1px 4px rgba(0,0,0,.4);
+        pointer-events: none;
+    }
+    .wheel-target-label { font-size: 11.5px; color: var(--text); font-weight: bold; min-height: 16px; }
+    .wheel-live-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 10px; }
+    .live-preview-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .live-preview-circle {
+        width: 64px; height: 64px;
+        border-radius: 50%;
+        border: 3px solid var(--border);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+        background: #ffffff;
+    }
+    .live-preview-label { font-size: 10px; color: #888; max-width: 80px; text-align: center; }
+    .btn-reset-current-color {
+        margin-top: 4px;
+        border: 1px solid var(--border);
+        background: var(--card-bg);
+        color: var(--text);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 11.5px;
+        cursor: pointer;
+        width: 100%;
+    }
+
+    .container {
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+        background: var(--container-bg);
+        padding: 12px;
+        border-radius: 16px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        transition: background-color .25s;
+    }
+    h1 { text-align: center; margin: 0 0 2px 0; font-size: 19px; color: var(--primary); }
+    .theme-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px dashed var(--border);
+    }
+    .theme-toolbar-label { font-size: 10px; color: #999; flex-shrink: 0; }
+    .quick-theme-row {
+        display: flex;
+        gap: 5px;
+        transition: opacity .2s;
+    }
+    .quick-theme-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: var(--card-bg);
+        color: var(--text);
+        font-size: 12px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+    .quick-theme-btn.active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+    .quick-theme-btn-close { background: transparent; border-color: transparent; color: #999; font-size: 10px; }
+    .subtitle { text-align: center; font-size: 11px; color: #65676b; margin-bottom: 10px; }
+    .box {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px;
+        margin-bottom: 10px;
+        width: 100%;
+        overflow: hidden;
+        transition: background-color .25s, border-color .25s;
+    }
+    .section-title {
+        font-weight: bold;
+        font-size: 12.5px;
+        margin-bottom: 6px;
+        color: var(--text);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .clock-box { background: var(--timer-bg); color: #fff; text-align: center; padding: 12px 8px; position: relative; }
+    .clock-open-duration { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+    .clock-date { font-size: 12px; color: #9ca3af; text-transform: capitalize; margin-bottom: 2px; }
+    .clock-time { font-size: 30px; font-weight: bold; font-family: 'Courier New', monospace; letter-spacing: 1px; color: #60a5fa; }
+    .add-row { display: flex; gap: 6px; margin-bottom: 8px; }
+    .add-row input { min-width: 0; flex: 1; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+    .btn-add { flex-shrink: 0; background: var(--primary); color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
+    .btn-share-all { background: var(--success); color: white; border: none; padding: 5px 9px; border-radius: 14px; font-weight: bold; font-size: 10.5px; cursor: pointer; white-space: nowrap; }
+    .people-list { display: flex; flex-direction: column; gap: 6px; }
+    .person-row { display: flex; align-items: center; gap: 8px; background: var(--container-bg); border: 2px solid var(--border); border-radius: 12px; padding: 7px 8px; cursor: pointer; width: 100%; min-width: 0; }
+    .person-row.active { border-color: var(--primary); background: var(--card-bg); }
+    .person-avatar { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: white; font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .person-row.active .person-avatar { background: var(--primary-dark); }
+    .person-mid { flex: 1; min-width: 0; overflow: hidden; }
+    .person-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .person-total { font-size: 11px; color: var(--success); font-weight: bold; }
+    .person-actions { flex-shrink: 0; display: flex; gap: 4px; align-items: center; }
+    .btn-icon-round { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: none; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; }
+    .btn-icon-share { background: var(--success); }
+    .btn-icon-del { background: #e0e0e0; color: var(--danger); font-size: 12px; }
+    .timer-box { background: var(--timer-bg); color: #fff; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .timer-info { display: flex; flex-direction: column; min-width: 0; }
+    .timer-title { font-size: 9.5px; color: #9ca3af; text-transform: uppercase; }
+    .timer-display { font-size: 17px; font-weight: bold; font-family: monospace; color: var(--success); }
+    .timer-display.paused { color: var(--warning); }
+    .timer-start-time { font-size: 10.5px; color: #d1d5db; }
+    .timer-controls { display: flex; gap: 4px; flex-shrink: 0; }
+    .btn-timer { border: none; padding: 6px 9px; border-radius: 6px; font-weight: bold; font-size: 10.5px; cursor: pointer; color: white; }
+    .btn-timer-start { background-color: var(--success); }
+    .btn-timer-stop { background-color: var(--danger); }
+    .btn-timer-reset { background-color: #616161; }
+    .alarm-box { background: var(--accent2); color: #fff; }
+    .alarm-box .section-title { color: #fff; }
+    .alarm-inputs { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .alarm-inputs input { width: 55px; min-width: 0; padding: 7px; border-radius: 8px; border: none; text-align: center; font-size: 14px; }
+    .alarm-inputs span { font-size: 12px; color: #ecdcf5; }
+    .alarm-display { text-align: center; font-size: 26px; font-weight: bold; font-family: monospace; color: #f3d9ff; margin-bottom: 8px; }
+    .alarm-compact-row { display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 2px 4px; }
+    .log-compact-row { display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 2px 4px; font-size: 12.5px; font-weight: bold; color: var(--text); }
+    .consumption-entry-row { font-size: 11.5px; color: #666; padding: 2px 0 2px 10px; }
+    .alarm-compact-row .alarm-display { margin-bottom: 0; font-size: 20px; }
+    .alarm-expand-arrow { font-size: 10.5px; color: #ecdcf5; white-space: nowrap; }
+    .alarm-details { margin-top: 8px; }
+    .alarm-box.ringing { background: var(--danger); animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%,100% { filter:brightness(1); } 50% { filter:brightness(0.7); } }
+    .alarm-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-alarm { flex: 1; min-width: 70px; border: none; padding: 8px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; color: white; }
+    .btn-alarm-start { background: rgba(255,255,255,0.25); }
+    .btn-alarm-pause { background: rgba(0,0,0,0.25); }
+    .btn-alarm-stopbtn { background: rgba(0,0,0,0.35); }
+    .alarm-controls.ringing-mode .btn-alarm-stopbtn { background: #ffca28; color: #1c1e21; animation: pulse 0.8s infinite; }
+    .sound-buttons { display: flex; gap: 5px; flex-wrap: wrap; }
+    .volume-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .volume-row input[type="range"] { flex: 1; min-width: 0; }
+    .volume-icon { font-size: 14px; flex-shrink: 0; }
+    .volume-value { font-size: 11px; color: #ecdcf5; flex-shrink: 0; min-width: 34px; text-align: right; }
+    .btn-sound {
+        flex: 1;
+        min-width: 68px;
+        border: 1px solid rgba(255,255,255,0.35);
+        background: rgba(0,0,0,0.2);
+        color: #fff;
+        padding: 6px 4px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .btn-sound.active { background: #ffca28; color: #1c1e21; border-color: #ffca28; }
+    .alarm-message-row input[type="text"] {
+        width: 100%;
+        padding: 8px;
+        border-radius: 8px;
+        border: none;
+        font-size: 13px;
+        font-family: inherit;
+    }
+    .alarm-message-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+        z-index: 1200;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+    .alarm-message-popup {
+        background: var(--container-bg);
+        color: var(--text);
+        border-radius: 16px;
+        padding: 24px 20px;
+        max-width: 340px;
+        width: 100%;
+        text-align: center;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+        animation: pulse 1s infinite;
+    }
+    .alarm-message-icon { font-size: 40px; margin-bottom: 10px; }
+    .alarm-message-text { font-size: 16px; font-weight: bold; margin-bottom: 18px; line-height: 1.4; }
+    .btn-alarm-message-ok { background: var(--primary); color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer; width: 100%; }
+    .btn-alarm-reset { background: rgba(0,0,0,0.25); }
+    .active-person-banner {
+        background: var(--primary);
+        color: white;
+        padding: 8px 10px;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        font-size: 13px;
+        font-weight: bold;
+        text-align: center;
+        position: relative;
+    }
+    .active-person-banner span { font-weight: 800; }
+    .shared-hint { text-align: center; font-size: 10px; color: #888; margin-bottom: 10px; }
+    .add-custom { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .add-custom input[type="text"] { flex: 2; min-width: 100px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+    .add-custom input[type="number"] { flex: 1; min-width: 60px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+    .btn-add-product { flex-shrink: 0; padding: 8px 12px; background-color: var(--success); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; }
+
+    .sort-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .btn-sort { flex: 1; min-width: 100px; border: 2px solid var(--primary); background: var(--container-bg); color: var(--primary); padding: 7px 4px; border-radius: 8px; font-weight: bold; font-size: 11.5px; cursor: pointer; }
+    .btn-sort.active { background: var(--primary); color: #ffffff; }
+    .btn-reorder { flex: 1; min-width: 100px; border: 2px solid var(--accent2); background: var(--container-bg); color: var(--accent2); padding: 7px 4px; border-radius: 8px; font-weight: bold; font-size: 11.5px; cursor: pointer; }
+    .btn-reorder.active { background: var(--accent2); color: #ffffff; }
+    .reorder-hint { text-align: center; font-size: 10.5px; color: var(--accent2); margin-bottom: 8px; font-weight: bold; }
+
+    .product-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .product-card { background: var(--container-bg); border: 1px solid var(--border); border-radius: 10px; padding: 9px; width: 100%; overflow: hidden; transition: box-shadow 0.15s, opacity 0.15s; }
+    .product-card.dragging { opacity: 0.55; box-shadow: 0 8px 16px rgba(0,0,0,0.3); border-color: var(--accent2); }
+    .card-row1 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+    .drag-handle { flex-shrink: 0; cursor: grab; color: #999; font-size: 18px; padding: 2px 6px; touch-action: none; user-select: none; }
+    .product-name-input { flex: 1; min-width: 90px; padding: 6px 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-weight: 600; }
+    .price-input-inline { width: 55px; flex-shrink: 0; padding: 5px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; text-align: right; }
+    .lei-label { font-size: 11px; color: #666; flex-shrink: 0; }
+    .btn-delete-item { flex-shrink: 0; background: transparent; border: none; color: #8d949e; font-size: 15px; cursor: pointer; padding: 2px 4px; }
+    .card-row2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: space-between; }
+    .controls { display: flex; align-items: center; gap: 6px; }
+    .btn-action { flex-shrink: 0; width: 30px; height: 30px; border: none; border-radius: 50%; font-size: 15px; font-weight: bold; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .btn-plus { background-color: var(--primary); }
+    .btn-minus { background-color: var(--danger); }
+    .count { font-size: 14px; font-weight: bold; min-width: 16px; text-align: center; }
+    .subtotal { font-size: 12px; font-weight: bold; color: var(--success); }
+    .card-footer { font-size: 10.5px; color: #666; margin-top: 4px; }
+    .empty-hint { text-align: center; color: #8d949e; font-size: 12px; padding: 10px; }
+    .summary-section { background: #fff3e0; border: 1px solid #ffe0b2; }
+    .summary-item { padding: 6px 0; border-bottom: 1px dashed #ffd54f; font-size: 13px; }
+    .summary-item:last-child { border-bottom: none; }
+    .summary-row { display: flex; justify-content: space-between; gap: 6px; }
+    .summary-name { font-weight: bold; color: var(--warning); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .summary-value { font-weight: bold; color: var(--warning); flex-shrink: 0; }
+    .summary-details { font-size: 10.5px; color: #666; margin-top: 2px; word-break: break-word; }
+    .total-box { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; padding: 12px; border-radius: 12px; text-align: center; margin-top: 12px; margin-bottom: 10px; position: relative; }
+    .total-box h2 { margin: 0; font-size: 24px; }
+
+    .tip-box { background: var(--card-bg); border: 1px solid var(--success); }
+    .tip-box .section-title { color: var(--success); }
+    .tip-buttons { display: flex; gap: 6px; margin-bottom: 8px; }
+    .btn-tip { flex: 1; border: 2px solid var(--success); background: var(--container-bg); color: var(--success); padding: 9px 4px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+    .btn-tip.active { background: var(--success); color: #ffffff; }
+    .tip-custom-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .tip-custom-row input { width: 70px; padding: 8px; border: 1px solid var(--success); border-radius: 8px; font-size: 14px; text-align: center; }
+    .tip-custom-row span { font-size: 13px; color: #444; }
+    .tip-custom-row label { font-size: 11.5px; color: #444; flex: 1; }
+    .tip-result { font-size: 13.5px; font-weight: bold; color: var(--success); text-align: center; margin-bottom: 2px; }
+    .tip-result-total { font-size: 15px; font-weight: 800; color: var(--success); text-align: center; }
+
+    .global-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .btn-share { width: 100%; background-color: var(--success); color: white; border: none; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 13.5px; cursor: pointer; text-align: center; }
+    .btn-group-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn-global { width: 100%; padding: 10px 4px; border: none; border-radius: 8px; font-size: 11.5px; font-weight: bold; cursor: pointer; color: white; }
+    .btn-reset { background-color: var(--warning); }
+    .btn-clear-all { background-color: var(--danger); }
+
+    /* Finisaj: Mat (implicit, fara reguli suplimentare) / Glossy / Super Glossy */
+    body.finish-glossy .box, body.finish-glossy .product-card, body.finish-glossy .person-row,
+    body.finish-glossy .container, body.finish-glossy button {
+        background-image: linear-gradient(135deg, rgba(255,255,255,.30), rgba(255,255,255,0) 55%);
+        box-shadow: 0 3px 10px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    body.finish-superglossy .box, body.finish-superglossy .product-card, body.finish-superglossy .person-row,
+    body.finish-superglossy .container, body.finish-superglossy button {
+        background-image: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%, rgba(255,255,255,.18) 100%);
+        box-shadow: 0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.55);
+    }
+
+    /* Efect de lumina (neon) */
+    body.neon-on h1 { text-shadow: 0 0 6px var(--glow-color), 0 0 14px var(--glow-color); }
+    body.neon-on .total-box, body.neon-on .active-person-banner, body.neon-on .btn-share,
+    body.neon-on .btn-tip.active, body.neon-on .btn-sort.active, body.neon-on .btn-reorder.active {
+        box-shadow: 0 0 8px var(--glow-color), 0 0 18px var(--glow-color);
+    }
+    body.neon-on .box, body.neon-on .product-card, body.neon-on .person-row.active {
+        border-color: var(--glow-color) !important;
+        box-shadow: 0 0 6px var(--glow-color);
+    }
+    body.neon-on .clock-time { text-shadow: 0 0 8px var(--glow-color); }
+
+    /* Panou de setari */
+    .settings-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.55);
+        z-index: 1000;
+        overflow-y: auto;
+        padding: 16px 10px 40px 10px;
+    }
+    .settings-overlay.open { display: block; }
+    .settings-panel {
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+        background: var(--container-bg);
+        border-radius: 16px;
+        padding: 14px;
+    }
+    .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .settings-header h2 { margin: 0; font-size: 16px; color: var(--text); }
+    .btn-close-settings { border: none; background: #e0e0e0; color: #333; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; cursor: pointer; }
+    .settings-section { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .settings-section:last-child { border-bottom: none; }
+    .settings-section h3 { font-size: 13px; margin: 0 0 8px 0; color: var(--text); }
+    .settings-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .settings-row .num { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 10.5px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+    .settings-row label { flex: 1; font-size: 11.5px; color: var(--text); }
+    .settings-row input[type="color"] { width: 34px; height: 30px; border: none; border-radius: 6px; padding: 0; cursor: pointer; flex-shrink: 0; }
+    .settings-row input[type="number"] { width: 60px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; text-align: center; }
+    .settings-row input[type="range"] { flex-shrink: 0; width: 100px; }
+    .finish-row, .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-finish, .btn-preset { flex: 1; min-width: 90px; border: 2px solid var(--border); background: var(--card-bg); color: var(--text); padding: 8px 4px; border-radius: 8px; font-weight: bold; font-size: 11.5px; cursor: pointer; }
+    .btn-finish.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .btn-factory { width: 100%; background: #616161; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; margin-top: 6px; }
+    .glow-toggle-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .glow-toggle-row input[type="checkbox"] { width: 18px; height: 18px; }
+    .btn-info { width: 100%; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 9px; border-radius: 10px; font-weight: bold; font-size: 12.5px; cursor: pointer; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .btn-info .arrow { transition: transform 0.2s; }
+    .btn-info.open .arrow { transform: rotate(180deg); }
+    .info-panel {
+        display: none;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 10px;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--text);
+    }
+    .info-panel.open { display: block; }
+    .info-panel h4 { margin: 10px 0 4px 0; font-size: 12.5px; }
+    .info-panel h4:first-child { margin-top: 0; }
+    .info-panel ul { margin: 4px 0; padding-left: 18px; }
+    .info-panel li { margin-bottom: 3px; }
+    .sub-toggle {
+        display: inline-block;
+        background: none;
+        border: none;
+        color: var(--primary);
+        font-size: 10.5px;
+        text-decoration: underline;
+        cursor: pointer;
+        padding: 2px 0;
+        margin-top: 2px;
+    }
+    .sub-details {
+        display: none;
+        background: rgba(0,0,0,0.05);
+        border-left: 3px solid var(--primary);
+        padding: 8px 10px;
+        margin: 6px 0 4px 0;
+        border-radius: 6px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--text);
+    }
+    .sub-details.open { display: block; }
+
+    /* Comparare bon */
+    .small-hint { font-size: 10.5px; color: #888; margin: 4px 0; }
+    .btn-bill-photo { width: 100%; background: var(--primary); color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12.5px; cursor: pointer; margin-bottom: 8px; }
+    .bill-photo-preview { width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--border); background: #fff; }
+    .bill-compare-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .bill-compare-row label { flex: 1; font-size: 11.5px; min-width: 140px; }
+    .bill-compare-row input { width: 110px; padding: 7px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; text-align: right; }
+    .bill-compare-result { font-size: 12px; font-weight: bold; padding: 8px; border-radius: 8px; }
+    .bill-compare-result.ok { background: rgba(37,211,102,0.18); color: var(--success); }
+    .bill-compare-result.mismatch { background: rgba(211,47,47,0.15); color: var(--danger); }
+
+    /* Istoric mese */
+    .history-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .history-form input[type="text"], .history-form textarea {
+        padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: inherit; background: var(--container-bg); color: var(--text);
+    }
+    .history-form textarea { min-height: 50px; resize: vertical; }
+    .history-stars { font-size: 28px; color: #ccc; cursor: pointer; text-align: center; user-select: none; }
+    .history-stars span { padding: 0 2px; }
+    .history-stars span.filled { color: #ffb400; }
+    .btn-history-save { background: var(--success); color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12.5px; cursor: pointer; }
+    .menu-save-checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text); }
+    .menu-save-checkbox-row input { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-load-menu { width: 100%; background: var(--accent2); color: #fff; border: none; padding: 9px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; margin-top: 4px; }
+    .history-entry { background: var(--container-bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 6px; font-size: 12px; color: var(--text); }
+    .history-notes { font-size: 11px; color: #666; margin-top: 4px; font-style: italic; }
+    .history-export-row { display: flex; gap: 6px; margin-top: 4px; }
+    .btn-history-export { flex: 1; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); padding: 8px; border-radius: 8px; font-weight: bold; font-size: 11.5px; cursor: pointer; }
+
+    /* Buton bon vizual */
+    .btn-receipt-img { width: 100%; background: var(--accent2); color: #fff; border: none; padding: 11px; border-radius: 10px; font-weight: bold; font-size: 12.5px; cursor: pointer; }
+
+    /* Toast */
+    .toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%) translateY(20px);
+        background: #222;
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 20px;
+        font-size: 12.5px;
+        font-weight: bold;
+        opacity: 0;
+        transition: opacity .25s, transform .25s;
+        z-index: 1100;
+        pointer-events: none;
+        max-width: 85%;
+        text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ---------- Radio online ---------- */
+    .radio-box {
+        background: linear-gradient(145deg, #16202e, #0d1520);
+        border: 1px solid #24344a;
+        color: #e6edf5;
+    }
+    .radio-now-playing {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(0,0,0,0.3);
+        border-radius: 12px;
+        padding: 10px;
+        margin-bottom: 10px;
+    }
+    .radio-visualizer { display: flex; align-items: flex-end; gap: 2px; height: 26px; flex-shrink: 0; width: 30px; }
+    .radio-visualizer span {
+        width: 4px;
+        background: linear-gradient(to top, #1e88e5, #4dd0e1);
+        border-radius: 2px;
+        height: 5px;
+        transition: height .15s;
+    }
+    .radio-visualizer.playing span { animation: eqBounce 0.9s ease-in-out infinite; }
+    .radio-visualizer.playing span:nth-child(2) { animation-delay: .15s; }
+    .radio-visualizer.playing span:nth-child(3) { animation-delay: .3s; }
+    .radio-visualizer.playing span:nth-child(4) { animation-delay: .45s; }
+    .radio-visualizer.playing span:nth-child(5) { animation-delay: .6s; }
+    @keyframes eqBounce { 0%,100% { height: 5px; } 50% { height: 24px; } }
+    .radio-station-info { flex: 1; min-width: 0; }
+    .radio-station-name { font-size: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+    .radio-station-meta { font-size: 10.5px; color: #9fb3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .radio-play-btn {
+        flex-shrink: 0;
+        width: 42px; height: 42px;
+        border-radius: 50%;
+        border: none;
+        background: #1e88e5;
+        color: #fff;
+        font-size: 16px;
+        cursor: pointer;
+    }
+    .radio-play-btn:disabled { background: #4a5a6a; opacity: .6; }
+    .country-buttons { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+    .btn-country {
+        flex: 1;
+        min-width: 66px;
+        border: 1px solid #2f4562;
+        background: rgba(255,255,255,0.06);
+        color: #dce8f5;
+        padding: 7px 4px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .btn-country.active { background: #1e88e5; border-color: #1e88e5; color: #fff; }
+    .radio-station-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .radio-station-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255,255,255,0.05);
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 7px 8px;
+        cursor: pointer;
+    }
+    .radio-station-row.active { border-color: #4dd0e1; background: rgba(77,208,225,0.12); }
+    .radio-station-row .idx { flex-shrink: 0; width: 20px; font-size: 10.5px; color: #7f95ad; text-align: center; }
+    .radio-station-row .rs-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #eaf2fa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .radio-station-row .rs-tag { font-size: 9.5px; color: #7f95ad; white-space: nowrap; }
+    .radio-loading { text-align: center; color: #9fb3c8; font-size: 11.5px; padding: 12px; }
+
+    /* ---------- Ora mondiala ---------- */
+    .worldclock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .wc-item {
+        background: var(--container-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 7px 8px;
+        min-width: 0;
+    }
+    .wc-city { font-size: 10.5px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wc-time { font-size: 16px; font-weight: bold; font-family: monospace; color: var(--primary); }
+    .wc-date { font-size: 9.5px; color: #999; }
+
+    /* ---------- Subsol (versiune + feedback) ---------- */
+    .app-footer {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        text-align: center;
+        font-size: 11px;
+        color: #8d949e;
+        line-height: 1.8;
+    }
+    .footer-line { white-space: normal; word-break: break-word; }
+    .footer-tag {
+        display: inline-block;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1px 7px;
+        font-weight: bold;
+        color: var(--text);
+    }
+    .footer-feedback { color: var(--primary); font-weight: bold; text-decoration: none; }
+    .footer-muted { color: #8d949e; }
+
+    /* Ascundere/afisare sectiuni */
+    .section-close-btn {
+        flex-shrink: 0;
+        border: none;
+        background: rgba(0,0,0,0.08);
+        color: inherit;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        font-size: 11px;
+        cursor: pointer;
+        line-height: 1;
+        padding: 0;
+    }
+    .section-close-corner {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        border: none;
+        background: rgba(255,255,255,0.3);
+        color: inherit;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        font-size: 11px;
+        cursor: pointer;
+        line-height: 1;
+        padding: 0;
+    }
+    .section-toggle-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .section-toggle-row { display: flex; align-items: center; gap: 8px; }
+    .section-toggle-row label { flex: 1; font-size: 11.5px; color: var(--text); }
+    .section-toggle-row input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; }
+    .hidden-sections-badge {
+        display: none;
+        background: var(--danger);
+        color: #fff;
+        font-size: 10px;
+        font-weight: bold;
+        padding: 2px 7px;
+        border-radius: 10px;
+        margin-left: 4px;
+    }
+    .visibility-actions-row { display: flex; gap: 6px; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="notes-fixed" id="notesFixedBox">
+    <div class="notes-inner">
+        <div class="notes-title">
+            <span>💡 Idei pentru update</span>
+            <span class="notes-hint">Poți dicta vocal (🎤 de pe tastatură)</span>
+            <button class="btn-notes-close" onclick="closeNotesBox()" title="Ascunde caseta de idei">✕</button>
+        </div>
+        <textarea id="ideasNotes" class="notes-textarea" placeholder="Scrie sau dictează aici ideile care îți vin cât timp folosești aplicația..."></textarea>
+        <div class="notes-actions">
+            <button class="btn-notes btn-notes-copy" id="copyNotesBtn" onclick="copyNotes()">📋 Copiază</button>
+            <button class="btn-notes btn-notes-clear" onclick="clearNotes()">🗑️ Șterge</button>
+        </div>
+    </div>
+</div>
+<button class="notes-reopen-tab" id="notesReopenTab" onclick="openNotesBox()" title="Deschide ideile pentru update" style="display:none;">💡</button>
+
+<!-- Panou de setari -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettingsIfBackdrop(event)">
+<div class="settings-panel">
+    <div class="settings-header">
+        <h2>⚙️ Setări</h2>
+        <button class="btn-close-settings" onclick="closeSettings()">✕</button>
+    </div>
+
+    <div class="settings-section">
+        <h3>↩️ Istoric (Undo / Redo)</h3>
+        <div class="settings-row">
+            <label>Câți pași ține minte aplicația (înapoi/înainte)</label>
+            <input type="number" id="historyLimitInput" min="3" max="50" value="20" onchange="setHistoryLimit(this.value)">
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>🧩 Secțiuni vizibile pe ecran</h3>
+        <p style="font-size:11px; color:#888; margin:0 0 8px 0;">Dezactivezi ce nu vrei să vadă cei cu care împarți aplicația (ex. ora exactă) — direct de pe ✕-ul de pe fiecare fereastră, sau de aici.</p>
+        <div class="section-toggle-list" id="sectionToggleList"></div>
+        <div class="visibility-actions-row">
+            <button class="btn-finish" onclick="revertToPreviousVisibility()">↩️ Revino la ce aveam înainte</button>
+            <button class="btn-finish" onclick="showAllSections()">🔄 Arată tot din nou</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>🌙 Mod întunecat — reglaj fin</h3>
+        <div class="finish-row">
+            <button class="btn-finish" id="settingsDarkBtn" onclick="setDarkVariant('dark')">🌙 Normal</button>
+            <button class="btn-finish" id="settingsBlueBtn" onclick="setDarkVariant('deepblue')">🔵 Deep Blue</button>
+            <button class="btn-finish" id="settingsBlackBtn" onclick="setDarkVariant('black')">⚫ Negru perfect</button>
+        </div>
+        <div class="settings-row">
+            <label>Intensitate: <span id="darkIntensityLabel">100%</span></label>
+            <input type="range" id="darkIntensitySlider" min="0" max="100" value="100" oninput="setDarkIntensity(this.value)">
+        </div>
+        <p style="font-size:11px; color:#888; margin:4px 0 0 0;">Trage spre 0% pentru un amestec ușor cu tema ta normală, sau spre 100% pentru varianta întunecată completă. Apeși din nou pe aceeași variantă (sau pe butonul din colț) ca să revii complet la normal.</p>
+    </div>
+
+    <div class="settings-section">
+        <h3>💡 Beculeț "idei" (când caseta e ascunsă)</h3>
+        <div class="settings-row">
+            <label>Intensitate/transparență: <span id="bulbOpacityLabel">100%</span></label>
+            <input type="range" id="bulbOpacitySlider" min="0" max="100" value="100" oninput="setBulbOpacity(this.value)">
+        </div>
+        <div class="finish-row">
+            <button class="btn-finish" onclick="hideBulbCompletely()">🙈 Ascunde beculețul complet</button>
+            <button class="btn-finish" onclick="showNotesFromSettings()">👁️ Arată caseta de idei acum</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>🌙🔵⚫ Bara de temă rapidă (de sus, lângă titlu)</h3>
+        <div class="settings-row">
+            <label>Intensitate/transparență: <span id="themeRowOpacityLabel">100%</span></label>
+            <input type="range" id="themeRowOpacitySlider" min="0" max="100" value="100" oninput="setThemeRowOpacity(this.value)">
+        </div>
+        <p style="font-size:11px; color:#888; margin:4px 0 0 0;">Ascunderea/afișarea barei se face din lista "🧩 Secțiuni vizibile pe ecran" de mai sus, la fel ca toate celelalte ferestre.</p>
+    </div>
+
+    <div class="settings-section">
+        <h3>🎨 Culori de temă — atinge un cerc, apoi alege culoarea din roată (ca în Blender)</h3>
+        <div class="swatch-list" id="swatchList"></div>
+        <div class="wheel-picker">
+            <div class="wheel-target-label" id="wheelTargetLabel">Atinge un cerc numerotat mai sus ca să-l editezi</div>
+            <div class="wheel-live-row">
+                <div class="wheel-wrap">
+                    <canvas id="colorWheelCanvas" width="200" height="200"></canvas>
+                    <div class="wheel-marker" id="wheelMarker"></div>
+                </div>
+                <div class="live-preview-col">
+                    <div class="live-preview-circle" id="livePreviewCircle"></div>
+                    <span class="live-preview-label">Culoare aleasă acum</span>
+                </div>
+            </div>
+            <div class="value-slider" id="valueSlider">
+                <div class="value-handle" id="valueHandle"></div>
+            </div>
+            <div class="wheel-target-label">Roata alege nuanța și saturația — bara de jos alege intensitatea/luminozitatea</div>
+            <button class="btn-reset-current-color" onclick="resetCurrentColorToDefault()">↺ Resetează doar această culoare</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>✨ Finisaj (se aplică la toată aplicația)</h3>
+        <div class="finish-row">
+            <button class="btn-finish active" id="finishMatte" onclick="applyFinish('matte')">Mat</button>
+            <button class="btn-finish" id="finishGlossy" onclick="applyFinish('glossy')">Glossy</button>
+            <button class="btn-finish" id="finishSuper" onclick="applyFinish('superglossy')">Super Glossy</button>
+        </div>
+    </div>
+
+    <div class="settings-section">
+        <h3>💡 Efect de lumină (neon)</h3>
+        <div class="glow-toggle-row">
+            <input type="checkbox" id="glowToggle" onchange="toggleGlow(this.checked)">
+            <label for="glowToggle">Activează efectul de lumină/contur luminos</label>
+        </div>
+        <p style="font-size:11px; color:#888; margin:0;">Culoarea luminii se schimbă din cercul #13 din paleta de mai sus.</p>
+    </div>
+
+    <div class="settings-section">
+        <h3>🎁 Teme predefinite</h3>
+        <div class="preset-row">
+            <button class="btn-preset" onclick="applyPreset('cyberpunk')">🌆 Cyberpunk</button>
+            <button class="btn-preset" onclick="applyPreset('matrix')">💻 Matrix</button>
+            <button class="btn-preset" onclick="applyPreset('ocean')">🌊 Ocean</button>
+            <button class="btn-preset" onclick="applyPreset('pastel')">🌸 Pastel</button>
+            <button class="btn-preset" onclick="applyPreset('lithium')">⚡ Litiu</button>
+        </div>
+        <button class="btn-factory" onclick="applyPreset('classic')">🏭 Revenire la setările din fabrică</button>
+    </div>
+</div>
+</div>
+
+<div class="container">
+    <div class="theme-toolbar" id="themeToolbar">
+        <span class="theme-toolbar-label">Temă rapidă</span>
+        <div class="quick-theme-row" id="quickThemeRow">
+            <button class="quick-theme-btn" id="darkBtnDark" onclick="setDarkVariant('dark')" title="Mod întunecat">🌙</button>
+            <button class="quick-theme-btn" id="darkBtnBlue" onclick="setDarkVariant('deepblue')" title="Deep Blue">🔵</button>
+            <button class="quick-theme-btn" id="darkBtnBlack" onclick="setDarkVariant('black')" title="Negru perfect (OLED)">⚫</button>
+            <button class="quick-theme-btn quick-theme-btn-close" onclick="hideSection('themeToolbar')" title="Ascunde bara">✕</button>
+        </div>
+    </div>
+    <h1>🍻 Nota la Masă</h1>
+    <p class="subtitle">Catalog de produse comun, cantități separate pe fiecare persoană</p>
+
+    <button class="btn-info" id="infoToggleBtn" onclick="toggleInfoPanel()">
+        <span>ℹ️ Ce este această aplicație și cum funcționează</span>
+        <span class="arrow">▾</span>
+    </button>
+    <div class="info-panel" id="infoPanel">
+        <h4>🍻 Ce este</h4>
+        <p>O aplicație pentru împărțit nota la o masă cu mai multe persoane — fiecare comandă separat, iar la final vezi cât plătește fiecare și totalul general.</p>
+
+        <h4>💡 Idei pentru update</h4>
+        <p>Caseta galbenă de sus rămâne vizibilă cât scrolezi — scrii sau dictezi vocal orice idee îți vine, apeși Copiază și mi-o aduci înapoi în chat. Apeși ✕ ca s-o ascunzi; rămâne doar un beculeț mic 💡 în colț, pe care îl apeși ca s-o redeschizi. Din Setări îi poți regla intensitatea (aproape transparent) sau îl poți ascunde complet — și oricând îl aduci înapoi instant, tot din Setări.</p>
+
+        <h4>↩️ Undo / Redo / ⚙️ Setări</h4>
+        <p>Bara de sub acest panou anulează/reface ultimele acțiuni (adăugări, ștergeri, cantități — numărul de pași se schimbă din Setări) și deschide panoul de personalizare.</p>
+
+        <h4>🧩 Ascunde secțiuni (util când o trimiți la prieteni)</h4>
+        <p>Fiecare fereastră a aplicației (ceas, persoane, cronometru, alarmă, produse, sumar, total, ciubuc, comparare bon, istoric) are un ✕ în colț — un click și dispare. Din Setări ai lista completă cu comutatoare, plus "↩️ Revino la ce aveam înainte" (anulează doar ultima schimbare) și "🔄 Arată tot din nou" (readuce absolut tot, ca la început). Lângă butonul ⚙️ Setări apare un indicator cu câte secțiuni ai ascunse.</p>
+
+        <h4>👥 Persoane</h4>
+        <ul>
+            <li>Adaugi pe fiecare din grup, apeși pe numele lui ca să devină "persoana activă" — tot ce bifezi mai jos i se adaugă lui.</li>
+            <li>💬 lângă fiecare nume trimite pe WhatsApp nota doar pentru persoana respectivă.</li>
+        </ul>
+
+        <h4>⏱️ Ceas, cronometre și alarmă</h4>
+        <ul>
+            <li>Ceasul de sus arată data și ora curentă, plus de cât timp e deschisă aplicația (pornește singur, nu se oprește).</li>
+            <li>Cronometrul de sesiune îl pornești/oprești/resetezi manual, sau pornește singur la prima comandă.</li>
+            <li>Alarma e o numărătoare inversă (minute/secunde) — utilă ca reminder, ex. "verifică nota peste 20 min". Apare compactă, doar cu timpul rămas — apeși pe ea ca să vezi butoanele (Start / Pauză / 🛑 Stop / Resetează). Stop oprește sigur orice sunet/vibrație în curs, fără să reseteze timpul. Dacă sună, se extinde singură ca butonul Stop să fie mereu la vedere.</li>
+            <li>🔊 Poți alege între 9 sunete: delicate (🦗 Greiere, 💧 Picătură, 🎵 Harpă, 🎐 Clopoței vânt, 🌊 Val, 🐦 Ciripit), normale (🔔 Clopoțel, 📻 Clasic) și unul puternic (🚨 Sirenă, ca sirenele de alarmă publică) — apeși pe unul ca să-l asculți înainte să-l alegi. Sub ele ai și un glisor de volum.</li>
+            <li>💬 Poți scrie un mesaj care apare într-un pop-up când sună alarma (ex. "Du-te la întâlnirea cu X"), cu opțiune să fie și citit cu voce (🗣️).</li>
+        </ul>
+
+        <h4>🛒 Produse</h4>
+        <ul>
+            <li>Când adaugi un produs nou, apare automat la toată lumea (cu cantitate 0 la ceilalți). Redenumirea și prețul se schimbă tot la toți.</li>
+            <li>🗑️ șterge produsul <strong>doar din lista persoanei active</strong>, nu de la ceilalți.</li>
+            <li>Butoanele de sortare (🕒/🔤) schimbă doar cum se afișează lista.</li>
+            <li>Mânerul ☰ e mereu disponibil (când ești pe "Ordine adăugare") — ține apăsat și trage sus/jos ca să muți un produs.</li>
+        </ul>
+
+        <h4>🕒 Jurnal consum (ore)</h4>
+        <p>La fiecare + apăsat la un produs, se reține ora și minutul exact — util să vezi, de exemplu, la ce oră ai băut fiecare bere. Secțiunea e restrânsă implicit (doar "X înregistrări") — apeși ca să vezi lista, grupată pe persoană. Are buton de copiere și de golire. Se leagă și de Undo/Redo — dacă anulezi o comandă, dispare și înregistrarea de oră corespunzătoare.</p>
+
+        <h4>🧑‍🍳 Ciubuc</h4>
+        <p>Butoane rapide 5/10/15% sau introduci manual alt procent — se calculează automat suma și totalul cu tot cu bacșiș.</p>
+
+        <h4>📸 Compară cu bonul</h4>
+        <p>Fotografiezi bonul de la ospătar (rămâne ca poză, doar dovadă vizuală) și introduci suma scrisă pe el — aplicația compară automat cu subtotalul și cu totalul+ciubuc și îți arată dacă se potrivesc.</p>
+        <button class="sub-toggle" onclick="toggleSub('subBillScan', this)">🔍 Mai multe detalii</button>
+        <div class="sub-details" id="subBillScan">
+            De ce nu citește automat suma de pe poză: bonurile de la restaurant variază enorm — font diferit de la un local la altul, hârtie termică decolorată sau șifonată, lumină slabă, unghi strâmb, "TOTAL" scris diferit ("Total plată", "De achitat", "Suma"). Recunoașterea automată a textului dintr-o imagine (OCR) greșește des în astfel de condiții reale, mai ales pe telefon.<br><br>
+            Ce ar fi nevoie ca să meargă automat: o conexiune permanentă la un serviciu de recunoaștere text (ex. Google Vision, AWS Textract), cu cost la fiecare fotografie, plus o logică separată care să găsească exact rândul cu totalul (diferit ca poziție/formulare pe fiecare bon) — și tot n-ar fi 100% sigur. De-aia am ales varianta care nu te poate păcăli niciodată: poza rămâne ca dovadă, iar tu introduci manual cifra exactă pe care o vezi, garantat corectă.
+        </div>
+
+        <h4>📖 Istoric mese</h4>
+        <p>Salvezi masa curentă cu nume restaurant, stele, procent calitate ospătari și notițe. Rămâne în listă cât ții aplicația deschisă — o copiezi sau o descarci ca .txt dacă vrei s-o păstrezi.</p>
+        <button class="sub-toggle" onclick="toggleSub('subHistory', this)">🔍 Mai multe detalii</button>
+        <div class="sub-details" id="subHistory">
+            De ce nu se salvează singur, permanent: pentru siguranța ta, acest tip de aplicație nu are voie să scrie automat în memoria permanentă a browserului fără să-ți ceară acordul de fiecare dată — ar însemna, teoretic, ca orice pagină web să-ți poată "urmări" telefonul pe tăcute. De-aia istoricul trăiește doar cât ții fila deschisă, dar are butoane de copiere/descărcare exact ca să nu pierzi nimic important — le folosești ca pe un "salvează manual".
+        </div>
+
+        <h4>🏪 Restaurantele mele (meniuri salvate)</h4>
+        <p>Când salvezi o masă în istoric, poți bifa și "Salvează meniul acestui restaurant" — reține produsele și prețurile. Data viitoare, când scrii același nume de restaurant, apare butonul "🍽️ Ai fost aici" care încarcă automat acele produse, fără să le mai scrii manual.</p>
+        <button class="sub-toggle" onclick="toggleSub('subMenus', this)">🔍 Mai multe detalii</button>
+        <div class="sub-details" id="subMenus">
+            La fel ca istoricul, meniurile salvate trăiesc doar cât ții fila deschisă — dacă închizi browserul, le pierzi, exact ca la Istoric mese. Secțiunea "🏪 Restaurantele mele" are propriile butoane de copiere/descărcare (ca fișier .json) — le exporți înainte să închizi, și data viitoare le lipești înapoi în caseta de import, ca să nu le pierzi. E un pas manual, dar garantează că datele rămân doar ale tale, nu ajung nicăieri altundeva.
+        </div>
+
+        <h4>📻 Radio online</h4>
+        <p>Asculți radio direct din aplicație, cât stai la masă. Apeși pe o țară (România, SUA, UK, Italia, Spania, Germania, Franța, Grecia) și îți încarcă cele mai ascultate posturi de acolo, ordonate după popularitate. Apeși pe un post și pornește; ai buton de play/pauză, glisor de volum și un ecualizator animat care arată când se redă.</p>
+        <button class="sub-toggle" onclick="toggleSub('subRadio', this)">🔍 Mai multe detalii</button>
+        <div class="sub-details" id="subRadio">
+            Lista de posturi nu e scrisă fix în aplicație, ci vine live dintr-un catalog public gratuit (Radio Browser), cu peste 45.000 de posturi verificate zilnic — așa lista rămâne mereu actuală, fără să fie nevoie să actualizez eu adresele când un post își schimbă serverul.<br><br>
+            Are nevoie de conexiune la internet (spre deosebire de restul aplicației, care merge complet offline). Dacă un post nu pornește, e cel mai probabil o problemă temporară a acelui post — încearcă altul din listă. Am pus și rezervă automată: dacă un server al catalogului nu răspunde, aplicația încearcă singură alte două.
+        </div>
+
+        <h4>🌍 Ora mondială</h4>
+        <p>Ora și data curentă în 10 orașe importante (București, Londra, Roma, Madrid, Berlin, New York, Los Angeles, Dubai, Tokyo, Sydney), actualizate live în fiecare secundă. Ține cont automat de ora de vară a fiecărei țări.</p>
+
+        <h4>💬 Trimitere notă</h4>
+        <p>Butonul verde trimite nota pe WhatsApp ca bon aliniat (monospace). Butonul mov "🖼️ Generează bon vizual" desenează bonul ca imagine și îl trimite direct prin meniul de share al telefonului.</p>
+
+        <h4>🌙 Mod întunecat</h4>
+        <p>O bară proprie chiar deasupra titlului aplicației, cu 3 butoane: 🌙 Mod întunecat normal, 🔵 Deep Blue și ⚫ Negru perfect (bun pentru ecrane OLED). Apeși unul și se activează instant; apeși din nou pe același ca să revii exact la ce aveai înainte (culorile tale personalizate, nu doar tema clasică). ✕ de pe bară o ascunde — o aduci înapoi din Setări, din lista unificată "🧩 Secțiuni vizibile pe ecran" (același loc de unde controlezi și celelalte ferestre), unde are și propriul glisor de transparență/intensitate. "🏭 Revenire la fabrică" o readuce automat vizibilă și opacă.</p>
+
+        <h4>⚙️ Setări</h4>
+        <p>13 cercuri de culoare numerotate + roată stil Blender (nuanță/saturație pe roată, luminozitate pe bară de jos), cu previzualizare live și reset doar pentru culoarea curentă. Plus finisaj (mat/glossy/super glossy), efect de lumină (neon), teme gata făcute (Cyberpunk, Matrix, Ocean, Pastel, ⚡ Litiu — gri metalic cu accent carmin-magenta, culoarea de la testul de flacără al litiului) sau revenire la fabrică.</p>
+        <button class="sub-toggle" onclick="toggleSub('subColors', this)">🔍 Mai multe detalii</button>
+        <div class="sub-details" id="subColors">
+            De ce doar 13 culori, nu una pentru fiecare buton/margine/umbră: aplicația are sute de elemente vizuale mici. Dacă fiecare ar avea propriul selector de culoare, panoul de setări ar avea sute de cercuri — imposibil de folosit pe un telefon. Cele 13 sunt "culori de temă" — exact cum funcționează orice aplicație mare (Instagram, WhatsApp): schimbi una singură ("culoarea de pericol", de exemplu) și se aplică automat peste tot unde apare acel rol (butoane de ștergere, minus etc.), fără să umbli manual la fiecare în parte.
+        </div>
+
+        <p style="margin-top:10px; font-style:italic; color:#888;">Notă: culorile/tema, istoricul de undo și istoricul de mese se resetează dacă închizi și redeschizi fișierul — nu se salvează automat, de-aia au buton de export/copiere.</p>
+    </div>
+
+    <div class="utility-bar">
+        <button class="btn-utility" id="undoBtn" onclick="undoAction()" disabled>↩️ Înapoi</button>
+        <button class="btn-utility" id="redoBtn" onclick="redoAction()" disabled>↪️ Înainte</button>
+        <button class="btn-utility btn-utility-settings" onclick="openSettings()">⚙️ Setări<span class="hidden-sections-badge" id="hiddenSectionsBadge"></span></button>
+    </div>
+
+    <div class="box clock-box" id="sectionClock">
+        <button class="section-close-corner" onclick="hideSection('sectionClock')" title="Ascunde">✕</button>
+        <div class="clock-date" id="clockDate">--</div>
+        <div class="clock-time" id="clockTime">--:--:--</div>
+        <div class="clock-open-duration" id="appOpenDuration">Aplicație deschisă de: 00:00:00</div>
+    </div>
+
+    <div class="box" id="sectionPeople">
+        <div class="section-title">
+            <span>👥 Persoane la masă</span>
+            <button class="btn-share-all" onclick="shareAllNote()">💬 Trimite tuturor</button>
+            <button class="section-close-btn" onclick="hideSection('sectionPeople')" title="Ascunde">✕</button>
+        </div>
+        <div class="add-row">
+            <input type="text" id="personNameInput" placeholder="Nume persoană...">
+            <button class="btn-add" onclick="addPerson()">Adaugă</button>
+        </div>
+        <div class="people-list" id="peopleContainer"></div>
+    </div>
+
+    <div class="box timer-box" id="sectionTimer">
+        <div class="timer-info">
+            <span class="timer-title">Cronometru sesiune (manual)</span>
+            <span class="timer-display" id="timerDisplay">00:00:00</span>
+            <span class="timer-start-time" id="timerStartText">Start: --:--</span>
+        </div>
+        <div class="timer-controls">
+            <button class="btn-timer btn-timer-start" onclick="startSessionTimer()">Start</button>
+            <button class="btn-timer btn-timer-stop" onclick="stopSessionTimer()">Pauză</button>
+            <button class="btn-timer btn-timer-reset" onclick="resetSessionTimer()">Reset</button>
+            <button class="section-close-btn" onclick="hideSection('sectionTimer')" title="Ascunde" style="background:rgba(255,255,255,0.2); color:#fff;">✕</button>
+        </div>
+    </div>
+
+    <div class="box alarm-box" id="alarmBox">
+        <div class="section-title">
+            <span>⏰ Alarmă (numărătoare inversă)</span>
+            <button class="section-close-btn" onclick="hideSection('alarmBox')" title="Ascunde" style="background:rgba(255,255,255,0.2); color:#fff;">✕</button>
+        </div>
+        <div class="alarm-compact-row" onclick="toggleAlarmDetails()">
+            <span class="alarm-display" id="alarmDisplay">05:00</span>
+            <span class="alarm-expand-arrow" id="alarmExpandArrow">▾ detalii</span>
+        </div>
+        <div class="alarm-details" id="alarmDetails" style="display:none;">
+            <div class="alarm-inputs">
+                <input type="number" id="alarmMinutes" min="0" max="180" value="5" onfocus="this.select()"><span>min</span>
+                <input type="number" id="alarmSeconds" min="0" max="59" value="0" onfocus="this.select()"><span>sec</span>
+            </div>
+            <div class="alarm-controls" id="alarmControls">
+                <button class="btn-alarm btn-alarm-start" onclick="startCountdown()">▶️ Start</button>
+                <button class="btn-alarm btn-alarm-pause" onclick="pauseCountdown()">⏸️ Pauză</button>
+                <button class="btn-alarm btn-alarm-stopbtn" onclick="stopAlarmCompletely()">🛑 Stop</button>
+                <button class="btn-alarm btn-alarm-reset" onclick="resetCountdown()">🔄 Resetează</button>
+            </div>
+
+            <div class="sound-picker-row">
+                <label class="small-hint" style="display:block; margin:8px 0 4px 0; color:#ecdcf5;">🔊 Sunetul alarmei (apeși ca să asculți):</label>
+                <div class="sound-buttons">
+                    <button class="btn-sound active" data-sound="cricket" onclick="selectAlarmSound('cricket', this)">🦗 Greiere</button>
+                    <button class="btn-sound" data-sound="bell" onclick="selectAlarmSound('bell', this)">🔔 Clopoțel</button>
+                    <button class="btn-sound" data-sound="wave" onclick="selectAlarmSound('wave', this)">🌊 Val</button>
+                    <button class="btn-sound" data-sound="bird" onclick="selectAlarmSound('bird', this)">🐦 Ciripit</button>
+                    <button class="btn-sound" data-sound="classic" onclick="selectAlarmSound('classic', this)">📻 Clasic</button>
+                    <button class="btn-sound" data-sound="drop" onclick="selectAlarmSound('drop', this)">💧 Picătură</button>
+                    <button class="btn-sound" data-sound="harp" onclick="selectAlarmSound('harp', this)">🎵 Harpă</button>
+                    <button class="btn-sound" data-sound="wind" onclick="selectAlarmSound('wind', this)">🎐 Clopoței vânt</button>
+                    <button class="btn-sound" data-sound="siren" onclick="selectAlarmSound('siren', this)">🚨 Sirenă</button>
+                </div>
+                <div class="volume-row">
+                    <span class="volume-icon">🔉</span>
+                    <input type="range" id="alarmVolumeSlider" min="0" max="100" value="30" oninput="setAlarmVolume(this.value)">
+                    <span class="volume-value" id="alarmVolumeLabel">30%</span>
+                </div>
+            </div>
+
+            <div class="alarm-message-row">
+                <label class="small-hint" style="display:block; margin:8px 0 4px 0; color:#ecdcf5;">💬 Mesaj când sună (opțional):</label>
+                <input type="text" id="alarmMessageInput" placeholder="ex: Du-te la întâlnirea cu X">
+                <label class="menu-save-checkbox-row" style="margin-top:6px; color:#ecdcf5;">
+                    <input type="checkbox" id="alarmVoiceToggle">
+                    <span>🗣️ Citește mesajul cu voce când sună</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div id="sectionProducts">
+        <div class="active-person-banner">
+            <span>🧾 Comanda lui/a: <span id="activePersonBanner">Eu</span></span>
+            <button class="section-close-corner" onclick="hideSection('sectionProducts')" title="Ascunde lista de produse" style="background:rgba(255,255,255,0.3); color:#fff;">✕</button>
+        </div>
+        <p class="shared-hint">Când adaugi un produs nou, apare la toată lumea. Redenumirea și prețul se aplică tot la toată lumea. Dar ștergerea (🗑️) elimină produsul <strong>doar din lista ta</strong> — la ceilalți rămâne.</p>
+
+        <div class="add-custom">
+            <input type="text" id="customName" placeholder="Produs nou (ex: Pizza)...">
+            <input type="number" id="customPrice" placeholder="Preț" step="0.5">
+            <button class="btn-add-product" onclick="addCustomProduct()">Adaugă</button>
+        </div>
+
+        <div class="sort-bar">
+            <button class="btn-sort active" id="sortAddedBtn" onclick="setSortMode('added')">🕒 Ordine adăugare</button>
+            <button class="btn-sort" id="sortAlphaBtn" onclick="setSortMode('alpha')">🔤 A-Z</button>
+            <button class="btn-reorder" id="reorderToggleBtn" onclick="toggleReorderMode()">✋ Reordonează</button>
+        </div>
+        <p class="reorder-hint" id="reorderHint" style="display:none;">Ține apăsat pe ☰ și trage produsul sus/jos pentru a-l muta.</p>
+
+        <div class="product-list" id="productList"></div>
+    </div>
+
+    <div class="box summary-section" id="sectionSummary">
+        <div class="section-title" style="color:var(--warning);">
+            <span>📊 Calcul Plată per Persoană</span>
+            <button class="section-close-btn" onclick="hideSection('sectionSummary')" title="Ascunde">✕</button>
+        </div>
+        <div id="summaryContainer"></div>
+    </div>
+
+    <div class="box" id="sectionConsumptionLog">
+        <div class="section-title">
+            <span>🕒 Jurnal consum (ore)</span>
+            <button class="section-close-btn" onclick="hideSection('sectionConsumptionLog')" title="Ascunde">✕</button>
+        </div>
+        <div class="log-compact-row" onclick="toggleConsumptionLog()">
+            <span id="consumptionLogSummary">0 înregistrări</span>
+            <span class="alarm-expand-arrow" id="consumptionLogArrow" style="color:#888;">▾ detalii</span>
+        </div>
+        <div id="consumptionLogDetails" style="display:none; margin-top:8px;">
+            <div id="consumptionLogList"></div>
+            <div class="history-export-row" style="margin-top:8px;">
+                <button class="btn-history-export" onclick="copyConsumptionLog()">📋 Copiază jurnalul</button>
+                <button class="btn-history-export" onclick="clearConsumptionLog()">🗑️ Golește jurnalul</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="total-box" id="sectionTotal">
+        <button class="section-close-corner" onclick="hideSection('sectionTotal')" title="Ascunde">✕</button>
+        <p style="margin:0; font-size:11px;">TOTAL GENERAL MASĂ</p>
+        <h2 id="grandTotal">0.00 LEI</h2>
+    </div>
+
+    <div class="box tip-box" id="sectionTip">
+        <div class="section-title">
+            <span>🧑‍🍳 Ciubuc / Bacșiș pentru ospătar</span>
+            <button class="section-close-btn" onclick="hideSection('sectionTip')" title="Ascunde">✕</button>
+        </div>
+        <div class="tip-buttons">
+            <button class="btn-tip" data-percent="5" onclick="setTipPercent(5)">5%</button>
+            <button class="btn-tip" data-percent="10" onclick="setTipPercent(10)">10%</button>
+            <button class="btn-tip" data-percent="15" onclick="setTipPercent(15)">15%</button>
+        </div>
+        <div class="tip-custom-row">
+            <label for="tipCustomInput">Alt procent:</label>
+            <input type="number" id="tipCustomInput" min="0" max="100" step="0.5" placeholder="ex: 12" oninput="setTipPercentFromInput()">
+            <span>%</span>
+        </div>
+        <div class="tip-result" id="tipResult">Ciubuc (0%): 0.00 lei</div>
+        <div class="tip-result-total" id="tipResultTotal">Total cu ciubuc: 0.00 LEI</div>
+    </div>
+
+    <div class="box bill-compare-box" id="sectionBillCompare">
+        <div class="section-title">
+            <span>📸 Compară cu bonul de la ospătar</span>
+            <button class="section-close-btn" onclick="hideSection('sectionBillCompare')" title="Ascunde">✕</button>
+        </div>
+        <input type="file" id="billPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleBillPhoto(event)">
+        <button class="btn-bill-photo" onclick="document.getElementById('billPhotoInput').click()">📷 Fotografiază / atașează bonul</button>
+        <img id="billPhotoPreview" class="bill-photo-preview" style="display:none;">
+        <div class="bill-compare-row">
+            <label for="billAmountInput">Suma de pe bon (scrisă de tine):</label>
+            <input type="number" id="billAmountInput" step="0.01" placeholder="ex: 245.50" oninput="compareBill()">
+        </div>
+        <div class="bill-compare-result" id="billCompareResult"></div>
+        <p class="small-hint">Nu citim automat suma din poză (ar fi nesigur pe poze neclare) — poza rămâne doar dovadă vizuală, comparația se face cu suma scrisă de tine mai sus.</p>
+    </div>
+
+    <div class="box history-box" id="sectionHistory">
+        <div class="section-title">
+            <span>📖 Istoric mese</span>
+            <button class="section-close-btn" onclick="hideSection('sectionHistory')" title="Ascunde">✕</button>
+        </div>
+        <div class="history-form">
+            <input type="text" id="histRestaurant" placeholder="Nume restaurant" oninput="checkRestaurantMenuMatch()">
+            <div id="menuMatchSuggestion" style="display:none;"></div>
+            <div class="history-stars" id="histStars">
+                <span data-star="1">★</span><span data-star="2">★</span><span data-star="3">★</span><span data-star="4">★</span><span data-star="5">★</span>
+            </div>
+            <label class="small-hint">Calitate ospătari: <span id="histWaiterPctLabel">80%</span></label>
+            <input type="range" id="histWaiterPct" min="0" max="100" value="80" oninput="document.getElementById('histWaiterPctLabel').innerText=this.value+'%'">
+            <textarea id="histNotes" placeholder="Observații (ambianță, mâncare, orice altceva)..."></textarea>
+            <label class="menu-save-checkbox-row">
+                <input type="checkbox" id="histSaveMenu" checked>
+                <span>💾 Salvează și meniul acestui restaurant (produse + prețuri)</span>
+            </label>
+            <button class="btn-history-save" onclick="saveToHistory()">💾 Salvează masa curentă în istoric</button>
+        </div>
+        <div id="historyList"></div>
+        <div class="history-export-row">
+            <button class="btn-history-export" onclick="copyHistory()">📋 Copiază istoric</button>
+            <button class="btn-history-export" onclick="downloadHistory()">⬇️ Descarcă (.txt)</button>
+        </div>
+        <p class="small-hint">Istoricul rămâne doar cât ții aplicația deschisă — exportă-l dacă vrei să-l păstrezi.</p>
+    </div>
+
+    <div class="box menus-box" id="sectionMenus">
+        <div class="section-title">
+            <span>🏪 Restaurantele mele (meniuri salvate)</span>
+            <button class="section-close-btn" onclick="hideSection('sectionMenus')" title="Ascunde">✕</button>
+        </div>
+        <div id="savedMenusList"></div>
+        <div class="history-export-row">
+            <button class="btn-history-export" onclick="copyMenus()">📋 Copiază meniurile</button>
+            <button class="btn-history-export" onclick="downloadMenus()">⬇️ Descarcă (.json)</button>
+        </div>
+        <textarea id="menusImportText" class="notes-textarea" placeholder="Lipește aici textul exportat data trecută, ca să reîncarci meniurile salvate..." style="margin-top:8px;"></textarea>
+        <button class="btn-history-save" onclick="importMenusFromText()">📥 Importă meniurile din text</button>
+        <p class="small-hint">Meniurile rămân doar cât ții aplicația deschisă — le exporți (copiezi/descarci), și data viitoare le imporți înapoi aici, ca să nu le mai scrii de la zero.</p>
+    </div>
+
+    <div class="box radio-box" id="sectionRadio">
+        <div class="section-title" style="color:#fff;">
+            <span>📻 Radio online</span>
+            <button class="section-close-btn" onclick="hideSection('sectionRadio')" title="Ascunde" style="background:rgba(255,255,255,0.2); color:#fff;">✕</button>
+        </div>
+
+        <div class="radio-now-playing" id="radioNowPlaying">
+            <div class="radio-visualizer" id="radioVisualizer">
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="radio-station-info">
+                <div class="radio-station-name" id="radioStationName">Niciun post selectat</div>
+                <div class="radio-station-meta" id="radioStationMeta">Alege o țară și un post de mai jos</div>
+            </div>
+            <button class="radio-play-btn" id="radioPlayBtn" onclick="toggleRadioPlayback()">▶️</button>
+        </div>
+
+        <div class="volume-row" style="margin-bottom:10px;">
+            <span class="volume-icon">🔉</span>
+            <input type="range" id="radioVolumeSlider" min="0" max="100" value="70" oninput="setRadioVolume(this.value)">
+            <span class="volume-value" id="radioVolumeLabel" style="color:#cfd8e3;">70%</span>
+        </div>
+
+        <div class="country-buttons" id="radioCountryButtons"></div>
+
+        <div class="radio-station-list" id="radioStationList">
+            <div class="empty-hint" style="color:#9fb3c8;">Apeși pe o țară ca să vezi cele mai ascultate posturi.</div>
+        </div>
+    </div>
+
+    <div class="box worldclock-box" id="sectionWorldClock">
+        <div class="section-title">
+            <span>🌍 Ora mondială</span>
+            <button class="section-close-btn" onclick="hideSection('sectionWorldClock')" title="Ascunde">✕</button>
+        </div>
+        <div class="worldclock-grid" id="worldClockGrid"></div>
+    </div>
+
+    <div class="global-actions">
+        <button class="btn-share" onclick="shareAllNote()">💬 Trimite Nota pe WhatsApp (toți)</button>
+        <button class="btn-receipt-img" onclick="generateReceiptImage()">🖼️ Generează bon vizual (imagine)</button>
+        <div class="btn-group-bottom">
+            <button class="btn-global btn-reset" onclick="resetAllCounts()">Resetează Comenzile</button>
+            <button class="btn-global btn-clear-all" onclick="deleteAll()">Șterge Tot</button>
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <div class="footer-line">
+            <span class="footer-tag">🏷️ v1</span> · © 2026 Sebastian Florin · Toate drepturile rezervate
+        </div>
+        <div class="footer-line">
+            <a class="footer-feedback" href="mailto:sebastianflorin_ai-feedback@yahoo.com?subject=Feedback%20Nota%20la%20Mas%C4%83%20v1">✉️ Trimite feedback</a>
+            <span class="footer-muted">· sau scrie-ne la sebastianflorin_ai-feedback@yahoo.com</span>
+        </div>
+    </footer>
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<div class="alarm-message-overlay" id="alarmMessageOverlay" style="display:none;">
+    <div class="alarm-message-popup">
+        <div class="alarm-message-icon">⏰</div>
+        <div class="alarm-message-text" id="alarmMessagePopupText"></div>
+        <button class="btn-alarm-message-ok" onclick="dismissAlarmMessage()">OK, am înțeles</button>
+    </div>
+</div>
+
+<script>
+    /* ---------- Ajustare spatiu pentru caseta fixa de idei ---------- */
+    var bulbOpacity = 1;
+    var bulbHiddenCompletely = false;
+
+    function adjustBodyPadding() {
+        var box = document.getElementById("notesFixedBox");
+        var tab = document.getElementById("notesReopenTab");
+        var offset;
+        if (box && box.style.display !== "none") {
+            offset = box.offsetHeight + 14;
+        } else if (tab && tab.style.display !== "none") {
+            offset = tab.offsetHeight + 14;
+        } else {
+            offset = 14;
+        }
+        document.body.style.paddingTop = offset + "px";
+    }
+    function closeNotesBox() {
+        document.getElementById("notesFixedBox").style.display = "none";
+        var tab = document.getElementById("notesReopenTab");
+        if (!bulbHiddenCompletely) {
+            tab.style.display = "flex";
+            tab.style.opacity = bulbOpacity;
+        } else {
+            tab.style.display = "none";
+        }
+        adjustBodyPadding();
+    }
+    function openNotesBox() {
+        document.getElementById("notesFixedBox").style.display = "block";
+        document.getElementById("notesReopenTab").style.display = "none";
+        adjustBodyPadding();
+    }
+
+    /* ---------- Setari pentru beculetul de idei ---------- */
+    function setBulbOpacity(val) {
+        bulbOpacity = parseInt(val) / 100;
+        document.getElementById("bulbOpacityLabel").innerText = val + "%";
+        var tab = document.getElementById("notesReopenTab");
+        if (tab.style.display !== "none") tab.style.opacity = bulbOpacity;
+    }
+    function hideBulbCompletely() {
+        bulbHiddenCompletely = true;
+        document.getElementById("notesReopenTab").style.display = "none";
+        adjustBodyPadding();
+        showToast("Beculețul e ascuns complet — îl aduci înapoi din Setări");
+    }
+    function showNotesFromSettings() {
+        bulbHiddenCompletely = false;
+        openNotesBox();
+        closeSettings();
+        showToast("Caseta de idei e din nou vizibilă");
+    }
+
+    /* ---------- Transparenta barei de tema rapida (🌙🔵⚫) - ascunderea/afisarea merge prin sistemul unificat de sectiuni ---------- */
+    var themeRowOpacity = 1;
+
+    function setThemeRowOpacity(val) {
+        themeRowOpacity = parseInt(val) / 100;
+        document.getElementById("themeRowOpacityLabel").innerText = val + "%";
+        var toolbar = document.getElementById("themeToolbar");
+        if (toolbar.style.display !== "none") toolbar.style.opacity = themeRowOpacity;
+    }
+
+    window.addEventListener("load", adjustBodyPadding);
+    window.addEventListener("resize", adjustBodyPadding);
+    if (window.ResizeObserver) {
+        new ResizeObserver(adjustBodyPadding).observe(document.getElementById("notesFixedBox"));
+    }
+
+    /* ---------- Notite / idei ---------- */
+    function copyNotes() {
+        var ta = document.getElementById("ideasNotes");
+        var text = ta.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(showCopyFeedback).catch(function(){
+                fallbackCopy(ta);
+            });
+        } else {
+            fallbackCopy(ta);
+        }
+    }
+    function fallbackCopy(ta) {
+        try {
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, 999999);
+            document.execCommand("copy");
+            showCopyFeedback();
+        } catch (e) {
+            alert("Nu am putut copia automat. Selectează textul manual și copiază-l.");
+        }
+    }
+    function showCopyFeedback() {
+        var btn = document.getElementById("copyNotesBtn");
+        var original = btn.innerText;
+        btn.innerText = "✅ Copiat!";
+        setTimeout(function(){ btn.innerText = original; }, 1500);
+    }
+    function clearNotes() {
+        if (confirm("Ștergi toate ideile notate?")) {
+            document.getElementById("ideasNotes").value = "";
+        }
+    }
+
+    /* ---------- Info panel (ce este / cum functioneaza) ---------- */
+    function toggleInfoPanel() {
+        var panel = document.getElementById("infoPanel");
+        var btn = document.getElementById("infoToggleBtn");
+        panel.classList.toggle("open");
+        btn.classList.toggle("open");
+    }
+
+    function toggleSub(id, btn) {
+        var el = document.getElementById(id);
+        el.classList.toggle("open");
+        btn.innerText = el.classList.contains("open") ? "🔼 Ascunde detaliile" : "🔍 Mai multe detalii";
+    }
+
+    /* ---------- Setari: panou deschidere/inchidere ---------- */
+    function openSettings() {
+        document.getElementById("settingsOverlay").classList.add("open");
+    }
+    function closeSettings() {
+        document.getElementById("settingsOverlay").classList.remove("open");
+    }
+    function closeSettingsIfBackdrop(e) {
+        if (e.target === document.getElementById("settingsOverlay")) closeSettings();
+    }
+
+    function applyColorVar(varName, value) {
+        document.documentElement.style.setProperty(varName, value);
+    }
+
+    function applyFinish(mode) {
+        document.body.classList.remove("finish-glossy", "finish-superglossy");
+        if (mode === "glossy") document.body.classList.add("finish-glossy");
+        if (mode === "superglossy") document.body.classList.add("finish-superglossy");
+        document.getElementById("finishMatte").classList.toggle("active", mode === "matte");
+        document.getElementById("finishGlossy").classList.toggle("active", mode === "glossy");
+        document.getElementById("finishSuper").classList.toggle("active", mode === "superglossy");
+    }
+
+    /* ---------- Vizibilitate sectiuni (ascunde/arata ferestre individuale) ---------- */
+    var SECTIONS = [
+        { id: "themeToolbar",       label: "🌙🔵⚫ Bara de temă rapidă" },
+        { id: "sectionClock",       label: "⏰ Ceas & durată deschidere" },
+        { id: "sectionPeople",      label: "👥 Persoane la masă" },
+        { id: "sectionTimer",       label: "⏱️ Cronometru sesiune" },
+        { id: "alarmBox",           label: "⏰ Alarmă" },
+        { id: "sectionProducts",    label: "🛒 Listă produse" },
+        { id: "sectionSummary",     label: "📊 Calcul plată per persoană" },
+        { id: "sectionConsumptionLog", label: "🕒 Jurnal consum (ore)" },
+        { id: "sectionTotal",       label: "💰 Total general" },
+        { id: "sectionTip",         label: "🧑‍🍳 Ciubuc" },
+        { id: "sectionBillCompare", label: "📸 Comparare bon" },
+        { id: "sectionHistory",     label: "📖 Istoric mese" },
+        { id: "sectionMenus",       label: "🏪 Restaurantele mele" },
+        { id: "sectionRadio",       label: "📻 Radio online" },
+        { id: "sectionWorldClock",  label: "🌍 Ora mondială" }
+    ];
+    var sectionVisibility = {};
+    var lastVisibilitySnapshot = null;
+
+    function initSectionVisibility() {
+        SECTIONS.forEach(function(s){ sectionVisibility[s.id] = true; });
+        buildSectionToggleList();
+        updateHiddenCountBadge();
+    }
+
+    function applySectionVisibility(id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = sectionVisibility[id] ? "" : "none";
+    }
+
+    function saveVisibilitySnapshot() {
+        lastVisibilitySnapshot = Object.assign({}, sectionVisibility);
+    }
+
+    function hideSection(id) {
+        saveVisibilitySnapshot();
+        sectionVisibility[id] = false;
+        applySectionVisibility(id);
+        syncSectionToggleUI(id);
+        updateHiddenCountBadge();
+        showToast("Secțiune ascunsă — o aduci înapoi din Setări");
+    }
+
+    function toggleSectionFromSettings(id, checked) {
+        saveVisibilitySnapshot();
+        sectionVisibility[id] = checked;
+        applySectionVisibility(id);
+        updateHiddenCountBadge();
+    }
+
+    function revertToPreviousVisibility() {
+        if (!lastVisibilitySnapshot) { showToast("Nu mai e nimic de anulat"); return; }
+        var temp = Object.assign({}, sectionVisibility);
+        sectionVisibility = lastVisibilitySnapshot;
+        lastVisibilitySnapshot = temp;
+        SECTIONS.forEach(function(s){ applySectionVisibility(s.id); syncSectionToggleUI(s.id); });
+        updateHiddenCountBadge();
+        showToast("↩️ Am revenit la afișarea anterioară");
+    }
+
+    function showAllSections() {
+        saveVisibilitySnapshot();
+        SECTIONS.forEach(function(s){
+            sectionVisibility[s.id] = true;
+            applySectionVisibility(s.id);
+            syncSectionToggleUI(s.id);
+        });
+        updateHiddenCountBadge();
+        showToast("🔄 Toate secțiunile sunt din nou vizibile");
+    }
+
+    function updateHiddenCountBadge() {
+        var hiddenCount = SECTIONS.filter(function(s){ return !sectionVisibility[s.id]; }).length;
+        var badge = document.getElementById("hiddenSectionsBadge");
+        if (!badge) return;
+        if (hiddenCount > 0) {
+            badge.style.display = "inline-block";
+            badge.innerText = hiddenCount + " ascunse";
+        } else {
+            badge.style.display = "none";
+        }
+    }
+
+    function buildSectionToggleList() {
+        var container = document.getElementById("sectionToggleList");
+        container.innerHTML = "";
+        SECTIONS.forEach(function(s){
+            var row = document.createElement("div");
+            row.className = "section-toggle-row";
+
+            var label = document.createElement("label");
+            label.innerText = s.label;
+
+            var toggle = document.createElement("input");
+            toggle.type = "checkbox";
+            toggle.checked = true;
+            toggle.id = "toggle_" + s.id;
+            toggle.onchange = function(){ toggleSectionFromSettings(s.id, this.checked); };
+
+            row.appendChild(label);
+            row.appendChild(toggle);
+            container.appendChild(row);
+        });
+    }
+
+    function syncSectionToggleUI(id) {
+        var cb = document.getElementById("toggle_" + id);
+        if (cb) cb.checked = sectionVisibility[id];
+    }
+
+    function toggleGlow(isOn) {
+        document.body.classList.toggle("neon-on", isOn);
+        document.getElementById("glowToggle").checked = isOn;
+    }
+
+    var PRESETS = {
+        classic:   { bg:"#f0f2f5", containerBg:"#ffffff", cardBg:"#f8f9fa", text:"#1c1e21", primary:"#1a73e8", primaryDark:"#0d47a1", success:"#25d366", danger:"#d32f2f", warning:"#fb8c00", accent2:"#8e24aa", border:"#e4e6eb", timerBg:"#111827", glow:"#00e5ff", finish:"matte", glowOn:false },
+        dark:      { bg:"#121212", containerBg:"#1e1e1e", cardBg:"#242424", text:"#e8e8e8", primary:"#4da3ff", primaryDark:"#2f6fb3", success:"#3ddc84", danger:"#ff5c5c", warning:"#ffb74d", accent2:"#b388ff", border:"#333333", timerBg:"#000000", glow:"#4da3ff", finish:"matte", glowOn:false },
+        deepblue:  { bg:"#0a1628", containerBg:"#0f1f38", cardBg:"#152847", text:"#dce8f5", primary:"#4fa3e3", primaryDark:"#2f6fa3", success:"#3ddc84", danger:"#ff6b6b", warning:"#ffb74d", accent2:"#7c9eff", border:"#1e3a5f", timerBg:"#050d1a", glow:"#4fa3e3", finish:"matte", glowOn:false },
+        black:     { bg:"#000000", containerBg:"#0a0a0a", cardBg:"#141414", text:"#f0f0f0", primary:"#4da3ff", primaryDark:"#2f6fb3", success:"#3ddc84", danger:"#ff5c5c", warning:"#ffb74d", accent2:"#b388ff", border:"#1f1f1f", timerBg:"#000000", glow:"#4da3ff", finish:"matte", glowOn:false },
+        cyberpunk: { bg:"#0d0221", containerBg:"#170b3b", cardBg:"#1f0f45", text:"#f5f5f5", primary:"#ff2e88", primaryDark:"#b3005c", success:"#00fff2", danger:"#ff2e63", warning:"#ffb800", accent2:"#8e24ff", border:"#ff2e88", timerBg:"#0a0118", glow:"#00fff2", finish:"glossy", glowOn:true },
+        matrix:    { bg:"#000000", containerBg:"#020a02", cardBg:"#031a03", text:"#00ff41", primary:"#00ff41", primaryDark:"#00b32d", success:"#00ff41", danger:"#ff2222", warning:"#00cc33", accent2:"#00ff41", border:"#00ff41", timerBg:"#000000", glow:"#00ff41", finish:"matte", glowOn:true },
+        ocean:     { bg:"#e0f7fa", containerBg:"#ffffff", cardBg:"#f1fbfd", text:"#01579b", primary:"#0288d1", primaryDark:"#01579b", success:"#00acc1", danger:"#e53935", warning:"#fb8c00", accent2:"#26c6da", border:"#b3e5fc", timerBg:"#01579b", glow:"#00e5ff", finish:"glossy", glowOn:false },
+        pastel:    { bg:"#fdf2f8", containerBg:"#ffffff", cardBg:"#fff5fa", text:"#4a154b", primary:"#f472b6", primaryDark:"#db2777", success:"#86c98f", danger:"#f28b82", warning:"#f6c453", accent2:"#c4b5fd", border:"#fbcfe8", timerBg:"#4a154b", glow:"#f472b6", finish:"matte", glowOn:false },
+        lithium:   { bg:"#e8e6e3", containerBg:"#f5f4f2", cardBg:"#ececea", text:"#2b2b2e", primary:"#d6006e", primaryDark:"#9c0050", success:"#3ddc84", danger:"#c0143c", warning:"#ffb74d", accent2:"#8a8d93", border:"#c9c7c4", timerBg:"#3a3a3d", glow:"#ff2d78", finish:"glossy", glowOn:false }
+    };
+
+    var VAR_TO_PRESET_KEY = {
+        "--bg":"bg", "--container-bg":"containerBg", "--card-bg":"cardBg", "--text":"text",
+        "--primary":"primary", "--primary-dark":"primaryDark", "--success":"success", "--danger":"danger",
+        "--warning":"warning", "--accent2":"accent2", "--border":"border", "--timer-bg":"timerBg", "--glow-color":"glow"
+    };
+
+    /* ---------- Butoane discrete Mod întunecat (sus-dreapta) + reglaj fin din Setări ---------- */
+    var darkModeState = null; // null (normal) | "dark" | "deepblue" | "black"
+    var preDarkModeSnapshot = null;
+    var darkIntensity = 100;
+
+    function captureCurrentThemeVars() {
+        var vars = {};
+        COLOR_SLOTS.forEach(function(slot){
+            vars[slot.v] = getComputedStyle(document.documentElement).getPropertyValue(slot.v).trim() || slot.hex;
+        });
+        vars._finishGlossy = document.body.classList.contains("finish-glossy");
+        vars._finishSuper = document.body.classList.contains("finish-superglossy");
+        vars._glowOn = document.body.classList.contains("neon-on");
+        return vars;
+    }
+
+    function restoreThemeVars(vars) {
+        COLOR_SLOTS.forEach(function(slot){
+            if (vars[slot.v]) applyColorVar(slot.v, vars[slot.v]);
+        });
+        if (vars._finishSuper) applyFinish("superglossy");
+        else if (vars._finishGlossy) applyFinish("glossy");
+        else applyFinish("matte");
+        toggleGlow(!!vars._glowOn);
+        syncSwatchesFromVars();
+    }
+
+    function mixHex(hexA, hexB, t) {
+        var a = hexToRgb(hexA), b = hexToRgb(hexB);
+        var r = Math.round(a[0] + (b[0]-a[0])*t);
+        var g = Math.round(a[1] + (b[1]-a[1])*t);
+        var bch = Math.round(a[2] + (b[2]-a[2])*t);
+        return rgbToHex(r, g, bch);
+    }
+
+    function applyDarkVariantWithIntensity(variant, intensityPercent) {
+        var base = preDarkModeSnapshot || captureCurrentThemeVars();
+        if (!preDarkModeSnapshot) preDarkModeSnapshot = base;
+        var target = PRESETS[variant];
+        var t = intensityPercent / 100;
+        COLOR_SLOTS.forEach(function(slot){
+            var key = VAR_TO_PRESET_KEY[slot.v];
+            var fromHex = base[slot.v] || slot.hex;
+            var toHex = (target && target[key]) || slot.hex;
+            applyColorVar(slot.v, mixHex(fromHex, toHex, t));
+        });
+        if (t >= 0.5) {
+            applyFinish(target.finish);
+            toggleGlow(target.glowOn);
+        } else {
+            applyFinish(base._finishSuper ? "superglossy" : (base._finishGlossy ? "glossy" : "matte"));
+            toggleGlow(!!base._glowOn);
+        }
+        syncSwatchesFromVars();
+    }
+
+    function variantLabel(v) {
+        if (v === "dark") return "🌙 Mod întunecat";
+        if (v === "deepblue") return "🔵 Deep Blue";
+        if (v === "black") return "⚫ Negru perfect";
+        return "";
+    }
+
+    function setDarkVariant(variant) {
+        if (darkModeState === variant) {
+            if (preDarkModeSnapshot) restoreThemeVars(preDarkModeSnapshot);
+            else applyPreset("classic");
+            darkModeState = null;
+            preDarkModeSnapshot = null;
+            showToast("☀️ Revenit la normal");
+        } else {
+            if (darkModeState === null) {
+                preDarkModeSnapshot = captureCurrentThemeVars();
+            }
+            darkModeState = variant;
+            applyDarkVariantWithIntensity(variant, darkIntensity);
+            showToast(variantLabel(variant) + " activat");
+        }
+        updateDarkButtonsUI();
+    }
+
+    function setDarkIntensity(val) {
+        darkIntensity = parseInt(val) || 0;
+        var label = document.getElementById("darkIntensityLabel");
+        if (label) label.innerText = darkIntensity + "%";
+        if (darkModeState) applyDarkVariantWithIntensity(darkModeState, darkIntensity);
+    }
+
+    function updateDarkButtonsUI() {
+        var map = { dark: ["darkBtnDark","settingsDarkBtn"], deepblue: ["darkBtnBlue","settingsBlueBtn"], black: ["darkBtnBlack","settingsBlackBtn"] };
+        Object.keys(map).forEach(function(v){
+            map[v].forEach(function(id){
+                var el = document.getElementById(id);
+                if (el) el.classList.toggle("active", darkModeState === v);
+            });
+        });
+    }
+
+    function applyPreset(name) {
+        var t = PRESETS[name];
+        if (!t) return;
+        applyColorVar("--bg", t.bg);
+        applyColorVar("--container-bg", t.containerBg);
+        applyColorVar("--card-bg", t.cardBg);
+        applyColorVar("--text", t.text);
+        applyColorVar("--primary", t.primary);
+        applyColorVar("--primary-dark", t.primaryDark);
+        applyColorVar("--success", t.success);
+        applyColorVar("--danger", t.danger);
+        applyColorVar("--warning", t.warning);
+        applyColorVar("--accent2", t.accent2);
+        applyColorVar("--border", t.border);
+        applyColorVar("--timer-bg", t.timerBg);
+        applyColorVar("--glow-color", t.glow);
+        applyFinish(t.finish);
+        toggleGlow(t.glowOn);
+        syncSwatchesFromVars();
+
+        if (name === "classic") {
+            // Revenire din fabrica: readucem bara de tema rapida vizibila (prin sistemul unificat) si opaca
+            themeRowOpacity = 1;
+            if (typeof sectionVisibility !== "undefined") {
+                sectionVisibility["themeToolbar"] = true;
+                applySectionVisibility("themeToolbar");
+                syncSectionToggleUI("themeToolbar");
+                updateHiddenCountBadge();
+            }
+            var toolbar = document.getElementById("themeToolbar");
+            if (toolbar) toolbar.style.opacity = 1;
+            var slider = document.getElementById("themeRowOpacitySlider");
+            if (slider) slider.value = 100;
+            var label = document.getElementById("themeRowOpacityLabel");
+            if (label) label.innerText = "100%";
+        }
+    }
+
+    /* ---------- Paleta de culori + roata stil Blender (HSV) ---------- */
+    var COLOR_SLOTS = [
+        { n: 1,  v: "--bg",          label: "Fundal general al paginii",              hex: "#f0f2f5" },
+        { n: 2,  v: "--container-bg", label: "Fundalul cardului principal",           hex: "#ffffff" },
+        { n: 3,  v: "--card-bg",     label: "Fundalul cutiilor interioare",           hex: "#f8f9fa" },
+        { n: 4,  v: "--text",        label: "Culoarea textului principal",            hex: "#1c1e21" },
+        { n: 5,  v: "--primary",     label: "Culoare principală (butoane, +)",        hex: "#1a73e8" },
+        { n: 6,  v: "--primary-dark", label: "Principală, nuanță închisă",            hex: "#0d47a1" },
+        { n: 7,  v: "--success",     label: "Succes (WhatsApp, adaugă, ciubuc)",      hex: "#25d366" },
+        { n: 8,  v: "--danger",      label: "Pericol (șterge, minus)",                hex: "#d32f2f" },
+        { n: 9,  v: "--warning",     label: "Atenționare (resetează, sumar)",         hex: "#fb8c00" },
+        { n: 10, v: "--accent2",     label: "Secundară (alarmă, reordonare)",         hex: "#8e24aa" },
+        { n: 11, v: "--border",      label: "Marginile/contururile cutiilor",         hex: "#e4e6eb" },
+        { n: 12, v: "--timer-bg",    label: "Fundalul casetei ceas/cronometru",       hex: "#111827" },
+        { n: 13, v: "--glow-color",  label: "Culoarea efectului de lumină",           hex: "#00e5ff" }
+    ];
+
+    var currentTargetVarName = null;
+    var currentH = 0, currentS = 0, currentV = 1;
+    var wheelCanvas, wheelMarker, valueSlider, valueHandle;
+
+    function hsvToRgb(h, s, v) {
+        h = ((h % 360) + 360) % 360;
+        var c = v * s;
+        var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+        var m = v - c;
+        var r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+    }
+
+    function rgbToHex(r, g, b) {
+        function h(n){ return n.toString(16).padStart(2, "0"); }
+        return "#" + h(r) + h(g) + h(b);
+    }
+
+    function hexToRgb(hex) {
+        hex = hex.replace("#", "");
+        if (hex.length === 3) hex = hex.split("").map(function(c){ return c + c; }).join("");
+        var num = parseInt(hex, 16) || 0;
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    }
+
+    function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b);
+        var h, s, v = max;
+        var d = max - min;
+        s = max === 0 ? 0 : d / max;
+        if (max === min) { h = 0; }
+        else {
+            if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+            else if (max === g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h *= 60;
+        }
+        return [h, s, v];
+    }
+
+    function buildSwatchList() {
+        var container = document.getElementById("swatchList");
+        container.innerHTML = "";
+        COLOR_SLOTS.forEach(function(slot){
+            var row = document.createElement("div");
+            row.className = "swatch-row";
+
+            var num = document.createElement("span");
+            num.className = "num";
+            num.innerText = slot.n;
+
+            var label = document.createElement("label");
+            label.innerText = slot.label;
+
+            var sw = document.createElement("button");
+            sw.className = "color-swatch";
+            sw.setAttribute("data-var", slot.v);
+            sw.setAttribute("data-hex", slot.hex);
+            sw.style.background = slot.hex;
+            sw.onclick = function(){ selectColorSlot(slot.v, slot.label, sw); };
+
+            row.appendChild(num);
+            row.appendChild(label);
+            row.appendChild(sw);
+            container.appendChild(row);
+        });
+    }
+
+    function drawColorWheel() {
+        var ctx = wheelCanvas.getContext("2d");
+        var size = wheelCanvas.width;
+        var cx = size / 2, cy = size / 2, radius = size / 2 - 2;
+        var imgData = ctx.createImageData(size, size);
+        for (var y = 0; y < size; y++) {
+            for (var x = 0; x < size; x++) {
+                var dx = x - cx, dy = y - cy;
+                var dist = Math.sqrt(dx * dx + dy * dy);
+                var idx = (y * size + x) * 4;
+                if (dist <= radius) {
+                    var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                    if (angle < 0) angle += 360;
+                    var sat = Math.min(dist / radius, 1);
+                    var rgb = hsvToRgb(angle, sat, 1);
+                    imgData.data[idx] = rgb[0]; imgData.data[idx+1] = rgb[1]; imgData.data[idx+2] = rgb[2]; imgData.data[idx+3] = 255;
+                } else {
+                    imgData.data[idx+3] = 0;
+                }
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+
+    function selectColorSlot(varName, label, swatchEl) {
+        currentTargetVarName = varName;
+        document.querySelectorAll(".color-swatch").forEach(function(s){ s.classList.remove("selected"); });
+        swatchEl.classList.add("selected");
+        document.getElementById("wheelTargetLabel").innerText = "Editezi: " + label;
+
+        var hex = swatchEl.getAttribute("data-hex");
+        var rgb = hexToRgb(hex);
+        var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+        currentH = hsv[0]; currentS = hsv[1]; currentV = hsv[2];
+        updateWheelMarkerPosition();
+        updateValueSliderUI();
+        document.getElementById("livePreviewCircle").style.background = hex;
+    }
+
+    function updateWheelMarkerPosition() {
+        var size = wheelCanvas.width;
+        var cx = size / 2, cy = size / 2, radius = size / 2 - 2;
+        var angleRad = currentH * Math.PI / 180;
+        var dist = currentS * radius;
+        wheelMarker.style.left = (cx + Math.cos(angleRad) * dist) + "px";
+        wheelMarker.style.top = (cy + Math.sin(angleRad) * dist) + "px";
+    }
+
+    function updateValueSliderUI() {
+        var rgb1 = hsvToRgb(currentH, currentS, 1);
+        var hex1 = rgbToHex(rgb1[0], rgb1[1], rgb1[2]);
+        valueSlider.style.background = "linear-gradient(to right, #000000, " + hex1 + ")";
+        var width = valueSlider.clientWidth || 200;
+        valueHandle.style.left = (currentV * width) + "px";
+    }
+
+    function applyCurrentColor() {
+        if (!currentTargetVarName) return;
+        var rgb = hsvToRgb(currentH, currentS, currentV);
+        var hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
+        applyColorVar(currentTargetVarName, hex);
+        var sw = document.querySelector('.color-swatch[data-var="' + currentTargetVarName + '"]');
+        if (sw) { sw.style.background = hex; sw.setAttribute("data-hex", hex); }
+        document.getElementById("livePreviewCircle").style.background = hex;
+    }
+
+    function resetCurrentColorToDefault() {
+        if (!currentTargetVarName) { alert("Alege întâi un cerc numerotat de culoare."); return; }
+        var slot = COLOR_SLOTS.filter(function(s){ return s.v === currentTargetVarName; })[0];
+        if (!slot) return;
+        applyColorVar(slot.v, slot.hex);
+        var sw = document.querySelector('.color-swatch[data-var="' + slot.v + '"]');
+        if (sw) { sw.style.background = slot.hex; sw.setAttribute("data-hex", slot.hex); }
+        selectColorSlot(slot.v, slot.label, sw);
+    }
+
+    function wheelPointerHandler(e) {
+        var rect = wheelCanvas.getBoundingClientRect();
+        var x = e.clientX - rect.left, y = e.clientY - rect.top;
+        var cx = rect.width / 2, cy = rect.height / 2;
+        var dx = x - cx, dy = y - cy;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var radius = rect.width / 2 - 2;
+        var clampedDist = Math.min(dist, radius);
+        var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (angle < 0) angle += 360;
+        currentH = angle;
+        currentS = clampedDist / radius;
+        var angleRad = angle * Math.PI / 180;
+        wheelMarker.style.left = (cx + Math.cos(angleRad) * clampedDist) + "px";
+        wheelMarker.style.top = (cy + Math.sin(angleRad) * clampedDist) + "px";
+        updateValueSliderUI();
+        applyCurrentColor();
+    }
+
+    function sliderPointerHandler(e) {
+        var rect = valueSlider.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var v = Math.max(0, Math.min(1, x / rect.width));
+        currentV = v;
+        valueHandle.style.left = (v * rect.width) + "px";
+        applyCurrentColor();
+    }
+
+    function initColorWheel() {
+        wheelCanvas = document.getElementById("colorWheelCanvas");
+        wheelMarker = document.getElementById("wheelMarker");
+        valueSlider = document.getElementById("valueSlider");
+        valueHandle = document.getElementById("valueHandle");
+
+        drawColorWheel();
+        buildSwatchList();
+
+        var wheelDragging = false;
+        wheelCanvas.addEventListener("pointerdown", function(e){
+            wheelDragging = true;
+            try { wheelCanvas.setPointerCapture(e.pointerId); } catch(err) {}
+            wheelPointerHandler(e);
+        });
+        wheelCanvas.addEventListener("pointermove", function(e){ if (wheelDragging) wheelPointerHandler(e); });
+        wheelCanvas.addEventListener("pointerup", function(){ wheelDragging = false; });
+        wheelCanvas.addEventListener("pointercancel", function(){ wheelDragging = false; });
+
+        var sliderDragging = false;
+        valueSlider.addEventListener("pointerdown", function(e){
+            sliderDragging = true;
+            try { valueSlider.setPointerCapture(e.pointerId); } catch(err) {}
+            sliderPointerHandler(e);
+        });
+        valueSlider.addEventListener("pointermove", function(e){ if (sliderDragging) sliderPointerHandler(e); });
+        valueSlider.addEventListener("pointerup", function(){ sliderDragging = false; });
+        valueSlider.addEventListener("pointercancel", function(){ sliderDragging = false; });
+    }
+
+    function syncSwatchesFromVars() {
+        COLOR_SLOTS.forEach(function(slot){
+            var val = getComputedStyle(document.documentElement).getPropertyValue(slot.v).trim();
+            if (!val) val = slot.hex;
+            var sw = document.querySelector('.color-swatch[data-var="' + slot.v + '"]');
+            if (sw) { sw.style.background = val; sw.setAttribute("data-hex", val); }
+        });
+        if (currentTargetVarName) {
+            var sw = document.querySelector('.color-swatch[data-var="' + currentTargetVarName + '"]');
+            if (sw) {
+                var slot = COLOR_SLOTS.filter(function(s){ return s.v === currentTargetVarName; })[0];
+                if (slot) selectColorSlot(slot.v, slot.label, sw);
+            }
+        }
+    }
+
+    /* ---------- Undo / Redo ---------- */
+    var historyStack = [];
+    var redoStack = [];
+    var historyLimit = 20;
+
+    function snapshotState() {
+        return JSON.stringify({
+            people: people,
+            activePersonIndex: activePersonIndex,
+            products: products,
+            tipPercent: tipPercent,
+            consumptionLog: consumptionLog
+        });
+    }
+
+    function restoreState(snapshotStr) {
+        var s = JSON.parse(snapshotStr);
+        people = s.people;
+        activePersonIndex = s.activePersonIndex;
+        products = s.products;
+        tipPercent = s.tipPercent;
+        consumptionLog = s.consumptionLog || [];
+        syncTipUI();
+        renderAll();
+        renderConsumptionLog();
+    }
+
+    function syncTipUI() {
+        if (tipPercent === 5 || tipPercent === 10 || tipPercent === 15) {
+            document.getElementById("tipCustomInput").value = "";
+            highlightTipButtons(tipPercent);
+        } else {
+            document.getElementById("tipCustomInput").value = tipPercent || "";
+            highlightTipButtons(null);
+        }
+        renderTip();
+    }
+
+    function saveStateForUndo() {
+        historyStack.push(snapshotState());
+        while (historyStack.length > historyLimit) historyStack.shift();
+        redoStack = [];
+        updateUndoRedoUI();
+    }
+
+    function undoAction() {
+        if (historyStack.length === 0) return;
+        var current = snapshotState();
+        var previous = historyStack.pop();
+        redoStack.push(current);
+        while (redoStack.length > historyLimit) redoStack.shift();
+        restoreState(previous);
+        updateUndoRedoUI();
+        showToast("↩️ Am revenit la pasul anterior");
+    }
+
+    function redoAction() {
+        if (redoStack.length === 0) return;
+        var current = snapshotState();
+        var next = redoStack.pop();
+        historyStack.push(current);
+        while (historyStack.length > historyLimit) historyStack.shift();
+        restoreState(next);
+        updateUndoRedoUI();
+        showToast("↪️ Am refăcut pasul");
+    }
+
+    function updateUndoRedoUI() {
+        var undoBtn = document.getElementById("undoBtn");
+        var redoBtn = document.getElementById("redoBtn");
+        undoBtn.disabled = historyStack.length === 0;
+        redoBtn.disabled = redoStack.length === 0;
+        undoBtn.title = "Înapoi (" + historyStack.length + " pași disponibili)";
+        redoBtn.title = "Înainte (" + redoStack.length + " pași disponibili)";
+    }
+
+    function setHistoryLimit(val) {
+        val = parseInt(val) || 20;
+        if (val < 3) val = 3;
+        if (val > 50) val = 50;
+        historyLimit = val;
+        document.getElementById("historyLimitInput").value = val;
+        while (historyStack.length > historyLimit) historyStack.shift();
+        while (redoStack.length > historyLimit) redoStack.shift();
+        updateUndoRedoUI();
+    }
+
+    /* ---------- Date generale ---------- */
+    var DEFAULT_PRODUCTS = [
+        { name: "🍺 Bere", price: 12 },
+        { name: "🍷 Vin (Pahar)", price: 16 },
+        { name: "🥃 Tărie (50ml)", price: 18 },
+        { name: "🥤 Suc", price: 10 },
+        { name: "🍰 Prăjitură", price: 22 },
+        { name: "☕ Cafea", price: 9 }
+    ];
+    var ZILE = ["duminică","luni","marți","miercuri","joi","vineri","sâmbătă"];
+    var LUNI = ["ianuarie","februarie","martie","aprilie","mai","iunie","iulie","august","septembrie","octombrie","noiembrie","decembrie"];
+
+    var people = ["Eu"];
+    var activePersonIndex = 0;
+    var products = [];
+    var nextProductId = 1;
+    var lastGrandTotal = 0;
+    var tipPercent = 0;
+    var sortMode = "added";
+    var reorderMode = false;
+    var consumptionLog = [];
+    var consumptionLogOpen = false;
+
+    /* ---------- Jurnal consum (ora exacta la fiecare marcare de produs) ---------- */
+    function logConsumption(person, productName) {
+        var now = new Date();
+        var h = String(now.getHours()).padStart(2, '0');
+        var m = String(now.getMinutes()).padStart(2, '0');
+        consumptionLog.push({
+            person: person,
+            productName: productName,
+            timeLabel: h + ":" + m,
+            ts: now.getTime()
+        });
+        renderConsumptionLog();
+    }
+
+    function removeLastLogEntry(person, productName) {
+        for (var i = consumptionLog.length - 1; i >= 0; i--) {
+            if (consumptionLog[i].person === person && consumptionLog[i].productName === productName) {
+                consumptionLog.splice(i, 1);
+                break;
+            }
+        }
+        renderConsumptionLog();
+    }
+
+    function toggleConsumptionLog() {
+        consumptionLogOpen = !consumptionLogOpen;
+        document.getElementById("consumptionLogDetails").style.display = consumptionLogOpen ? "block" : "none";
+        document.getElementById("consumptionLogArrow").innerText = consumptionLogOpen ? "▴ ascunde" : "▾ detalii";
+    }
+
+    function renderConsumptionLog() {
+        var summaryEl = document.getElementById("consumptionLogSummary");
+        var listEl = document.getElementById("consumptionLogList");
+        if (!summaryEl || !listEl) return;
+
+        summaryEl.innerText = consumptionLog.length + " " + (consumptionLog.length === 1 ? "înregistrare" : "înregistrări");
+        listEl.innerHTML = "";
+
+        if (consumptionLog.length === 0) {
+            var hint = document.createElement("div");
+            hint.className = "empty-hint";
+            hint.innerText = "Nimic marcat încă. Apeși + la un produs și apare aici ora.";
+            listEl.appendChild(hint);
+            return;
+        }
+
+        for (var p = 0; p < people.length; p++) {
+            var person = people[p];
+            var entries = consumptionLog.filter(function(e){ return e.person === person; });
+            if (entries.length === 0) continue;
+
+            var groupDiv = document.createElement("div");
+            groupDiv.className = "history-entry";
+
+            var title = document.createElement("strong");
+            title.innerText = person;
+            groupDiv.appendChild(title);
+
+            for (var i = 0; i < entries.length; i++) {
+                var row = document.createElement("div");
+                row.className = "consumption-entry-row";
+                row.innerText = entries[i].productName + " — " + entries[i].timeLabel;
+                groupDiv.appendChild(row);
+            }
+            listEl.appendChild(groupDiv);
+        }
+    }
+
+    function clearConsumptionLog() {
+        if (!confirm("Ștergi tot jurnalul de ore? Nu se poate anula.")) return;
+        saveStateForUndo();
+        consumptionLog = [];
+        renderConsumptionLog();
+        showToast("Jurnalul de ore a fost golit");
+    }
+
+    function copyConsumptionLog() {
+        if (consumptionLog.length === 0) { showToast("Nimic de copiat încă"); return; }
+        var lines = ["🕒 JURNAL CONSUM", ""];
+        for (var p = 0; p < people.length; p++) {
+            var person = people[p];
+            var entries = consumptionLog.filter(function(e){ return e.person === person; });
+            if (entries.length === 0) continue;
+            lines.push(person + ":");
+            for (var i = 0; i < entries.length; i++) lines.push("  " + entries[i].productName + " — " + entries[i].timeLabel);
+        }
+        var text = lines.join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){ showToast("Jurnal copiat ✅"); });
+        } else {
+            alert("Copiere indisponibilă pe acest browser.");
+        }
+    }
+
+    function buildDefaultProducts() {
+        products = [];
+        nextProductId = 1;
+        for (var i = 0; i < DEFAULT_PRODUCTS.length; i++) {
+            products.push({ id: nextProductId++, name: DEFAULT_PRODUCTS[i].name, price: DEFAULT_PRODUCTS[i].price, counts: {}, hiddenFor: {} });
+        }
+    }
+
+    /* ---------- Ceas live (pornește automat) ---------- */
+    function updateClock() {
+        var now = new Date();
+        var h = String(now.getHours()).padStart(2,'0');
+        var m = String(now.getMinutes()).padStart(2,'0');
+        var s = String(now.getSeconds()).padStart(2,'0');
+        document.getElementById("clockTime").innerText = h+":"+m+":"+s;
+        document.getElementById("clockDate").innerText = ZILE[now.getDay()] + ", " + now.getDate() + " " + LUNI[now.getMonth()] + " " + now.getFullYear();
+    }
+    setInterval(updateClock, 1000);
+
+    /* ---------- De cat timp e deschisa aplicatia (porneste automat, independent de cronometrul manual) ---------- */
+    var appOpenSeconds = 0;
+    setInterval(function(){
+        appOpenSeconds++;
+        document.getElementById("appOpenDuration").innerText = "Aplicație deschisă de: " + formatTime(appOpenSeconds);
+    }, 1000);
+
+    /* ---------- Cronometru sesiune (manual start/stop) ---------- */
+    var sessionInterval = null;
+    var sessionSeconds = 0;
+    var sessionStartTime = null;
+
+    function formatTime(totalSeconds) {
+        var hrs = String(Math.floor(totalSeconds/3600)).padStart(2,'0');
+        var mins = String(Math.floor((totalSeconds%3600)/60)).padStart(2,'0');
+        var secs = String(totalSeconds%60).padStart(2,'0');
+        return hrs+":"+mins+":"+secs;
+    }
+
+    function startSessionTimer() {
+        if (sessionInterval) return;
+        if (!sessionStartTime) {
+            sessionStartTime = new Date();
+            var hh = String(sessionStartTime.getHours()).padStart(2,'0');
+            var mm = String(sessionStartTime.getMinutes()).padStart(2,'0');
+            document.getElementById("timerStartText").innerText = "Start: " + hh + ":" + mm;
+        }
+        document.getElementById("timerDisplay").classList.remove("paused");
+        sessionInterval = setInterval(function(){
+            sessionSeconds++;
+            document.getElementById("timerDisplay").innerText = formatTime(sessionSeconds);
+        }, 1000);
+    }
+
+    function stopSessionTimer() {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
+        document.getElementById("timerDisplay").classList.add("paused");
+    }
+
+    function resetSessionTimer() {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
+        sessionSeconds = 0;
+        sessionStartTime = null;
+        document.getElementById("timerDisplay").innerText = "00:00:00";
+        document.getElementById("timerDisplay").classList.remove("paused");
+        document.getElementById("timerStartText").innerText = "Start: --:--";
+    }
+
+    /* ---------- Alarma / numaratoare inversa ---------- */
+    var countdownInterval = null;
+    var countdownRemaining = 300;
+    var countdownRunning = false;
+    var countdownState = "idle"; // "idle" (porneste mereu din campurile minute/secunde) | "paused" (reia de unde a ramas)
+    var countdownRinging = false;
+    var audioCtx = null;
+    var alarmDetailsOpen = false;
+
+    function toggleAlarmDetails() {
+        alarmDetailsOpen = !alarmDetailsOpen;
+        document.getElementById("alarmDetails").style.display = alarmDetailsOpen ? "block" : "none";
+        document.getElementById("alarmExpandArrow").innerText = alarmDetailsOpen ? "▴ ascunde" : "▾ detalii";
+    }
+
+    function renderCountdownDisplay() {
+        var mins = String(Math.floor(countdownRemaining/60)).padStart(2,'0');
+        var secs = String(countdownRemaining%60).padStart(2,'0');
+        document.getElementById("alarmDisplay").innerText = mins+":"+secs;
+    }
+
+    function startCountdown() {
+        if (countdownRunning) return;
+        if (countdownRinging) stopRinging();
+        // citim mereu campurile minute/secunde, EXCEPTIE cand reluam dupa Pauza (countdownState "paused")
+        if (countdownState !== "paused") {
+            var mins = Math.max(0, parseInt(document.getElementById("alarmMinutes").value) || 0);
+            var secs = Math.max(0, parseInt(document.getElementById("alarmSeconds").value) || 0);
+            countdownRemaining = (mins*60)+secs;
+        }
+        if (countdownRemaining <= 0) { alert("Setează un timp mai mare de 0 pentru alarmă."); return; }
+        countdownRunning = true;
+        countdownState = "running";
+        countdownInterval = setInterval(function(){
+            countdownRemaining--;
+            renderCountdownDisplay();
+            if (countdownRemaining <= 0) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+                countdownRunning = false;
+                countdownState = "idle";
+                ringAlarm();
+            }
+        }, 1000);
+    }
+
+    function pauseCountdown() {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        countdownRunning = false;
+        if (countdownRemaining > 0) countdownState = "paused";
+    }
+
+    /* Stop = opreste sigur orice sunet/vibratie/numaratoare in curs, fara sa reseteze timpul ramas
+       (spre deosebire de Reseteaza, care reincarca timpul din campurile minute/secunde). */
+    function stopAlarmCompletely() {
+        pauseCountdown();
+        stopRinging();
+        showToast("🛑 Alarma a fost oprită");
+    }
+
+    function resetCountdown() {
+        pauseCountdown();
+        stopRinging();
+        var mins = Math.max(0, parseInt(document.getElementById("alarmMinutes").value) || 0);
+        var secs = Math.max(0, parseInt(document.getElementById("alarmSeconds").value) || 0);
+        countdownRemaining = (mins*60)+secs;
+        countdownState = "idle";
+        renderCountdownDisplay();
+    }
+
+    /* Opreste doar efectele de sunet/vibratie/afisaj ale alarmei, FARA sa reseteze timpul.
+       Butoanele raman mereu aceleasi in pagina - nu se mai inlocuiesc dinamic, ca sa nu mai
+       existe riscul ca butonul de oprire sa devina inaccesibil in vreun scenariu. */
+    function stopRinging() {
+        countdownRinging = false;
+        document.getElementById("alarmBox").classList.remove("ringing");
+        document.getElementById("alarmControls").classList.remove("ringing-mode");
+        if (window._alarmBeepInterval) { clearInterval(window._alarmBeepInterval); window._alarmBeepInterval = null; }
+    }
+
+    function ringAlarm() {
+        countdownRinging = true;
+        // daca sectiunea alarmei era ascunsa, o aducem inapoi automat - altfel butoanele ar fi inaccesibile
+        if (typeof sectionVisibility !== "undefined" && sectionVisibility["alarmBox"] === false) {
+            sectionVisibility["alarmBox"] = true;
+            applySectionVisibility("alarmBox");
+            syncSectionToggleUI("alarmBox");
+            updateHiddenCountBadge();
+            showToast("⏰ Alarma sună — am readus secțiunea vizibilă");
+        }
+        // se extinde automat, ca butonul Stop sa fie mereu la vedere cand chiar conteaza
+        if (!alarmDetailsOpen) {
+            alarmDetailsOpen = true;
+            document.getElementById("alarmDetails").style.display = "block";
+            document.getElementById("alarmExpandArrow").innerText = "▴ ascunde";
+        }
+        document.getElementById("alarmBox").classList.add("ringing");
+        document.getElementById("alarmControls").classList.add("ringing-mode");
+        document.getElementById("alarmDisplay").innerText = "00:00";
+        if (navigator.vibrate) navigator.vibrate([400,200,400,200,400]);
+        playBeep();
+        window._alarmBeepInterval = setInterval(playBeep, selectedAlarmSound === "siren" ? 1700 : 1000);
+
+        var msg = document.getElementById("alarmMessageInput").value.trim();
+        if (msg) {
+            showAlarmMessagePopup(msg);
+            if (document.getElementById("alarmVoiceToggle").checked) speakAlarmMessage(msg);
+        }
+    }
+
+    /* ---------- Sunete alarma (mai multe variante, alese de utilizator) ---------- */
+    var selectedAlarmSound = "cricket";
+    var alarmVolume = 0.30;
+
+    function setAlarmVolume(val) {
+        alarmVolume = parseInt(val) / 100;
+        document.getElementById("alarmVolumeLabel").innerText = val + "%";
+    }
+
+    function selectAlarmSound(sound, btn) {
+        selectedAlarmSound = sound;
+        document.querySelectorAll(".btn-sound").forEach(function(b){ b.classList.remove("active"); });
+        btn.classList.add("active");
+        playBeep(sound);
+    }
+
+    function playTone(startTime, freq, type, duration, volume) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume * alarmVolume / 0.3, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+    }
+
+    function playChirp(startTime, freq, volume, repeats) {
+        for (var i = 0; i < repeats; i++) {
+            var t = startTime + i * 0.12;
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = "square";
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(volume * alarmVolume / 0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.08);
+        }
+    }
+
+    function playSweep(startTime, freqFrom, freqTo, duration) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freqFrom, startTime);
+        osc.frequency.linearRampToValueAtTime(freqTo, startTime + duration);
+        gain.gain.setValueAtTime(0.25 * alarmVolume / 0.3, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+    }
+
+    /* Sirena de razboi: doua treceri lente sus-jos, ton gros, ca sirenele de alarma publica */
+    function playSiren(startTime) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(380, startTime);
+        osc.frequency.linearRampToValueAtTime(760, startTime + 0.7);
+        osc.frequency.linearRampToValueAtTime(380, startTime + 1.4);
+        var v = 0.28 * alarmVolume / 0.3;
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(v, startTime + 0.1);
+        gain.gain.setValueAtTime(v, startTime + 1.2);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.5);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + 1.5);
+    }
+
+    /* Harpa: 3 note ascendente, blande */
+    function playHarp(startTime) {
+        var notes = [523, 659, 784];
+        for (var i = 0; i < notes.length; i++) {
+            playTone(startTime + i * 0.13, notes[i], "sine", 0.5, 0.18);
+        }
+    }
+
+    /* Clopotei de vant: note aleatorii, foarte usoare */
+    function playWindChimes(startTime) {
+        var notes = [880, 1046, 1318, 1568];
+        for (var i = 0; i < 3; i++) {
+            var note = notes[Math.floor(Math.random() * notes.length)];
+            playTone(startTime + i * 0.18, note, "sine", 0.7, 0.12);
+        }
+    }
+
+    function playBeep(sound) {
+        sound = sound || selectedAlarmSound;
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") { audioCtx.resume(); }
+            var now = audioCtx.currentTime;
+            if (sound === "cricket") {
+                playChirp(now, 4200, 0.15, 2);
+            } else if (sound === "bell") {
+                playTone(now, 660, "triangle", 0.6, 0.25);
+            } else if (sound === "wave") {
+                playTone(now, 220, "sine", 0.8, 0.2);
+            } else if (sound === "bird") {
+                playSweep(now, 1200, 2200, 0.2);
+            } else if (sound === "drop") {
+                playSweep(now, 900, 400, 0.25);
+            } else if (sound === "harp") {
+                playHarp(now);
+            } else if (sound === "wind") {
+                playWindChimes(now);
+            } else if (sound === "siren") {
+                playSiren(now);
+            } else {
+                playTone(now, 880, "sine", 0.5, 0.3);
+            }
+        } catch (e) {}
+    }
+
+    /* ---------- Mesaj text + citire vocala la alarma ---------- */
+    function showAlarmMessagePopup(text) {
+        document.getElementById("alarmMessagePopupText").innerText = text;
+        document.getElementById("alarmMessageOverlay").style.display = "flex";
+    }
+
+    function dismissAlarmMessage() {
+        document.getElementById("alarmMessageOverlay").style.display = "none";
+        stopAlarmCompletely();
+    }
+
+    function speakAlarmMessage(text) {
+        try {
+            if ("speechSynthesis" in window) {
+                var utter = new SpeechSynthesisUtterance(text);
+                utter.lang = "ro-RO";
+                speechSynthesis.speak(utter);
+            }
+        } catch (e) {}
+    }
+
+    /* ---------- Ciubuc / Bacsis ---------- */
+    function setTipPercent(p) {
+        saveStateForUndo();
+        tipPercent = p;
+        document.getElementById("tipCustomInput").value = "";
+        highlightTipButtons(p);
+        renderTip();
+    }
+
+    function setTipPercentFromInput() {
+        saveStateForUndo();
+        var val = parseFloat(document.getElementById("tipCustomInput").value);
+        if (isNaN(val) || val < 0) val = 0;
+        tipPercent = val;
+        highlightTipButtons(null);
+        renderTip();
+    }
+
+    function highlightTipButtons(activePercent) {
+        var btns = document.querySelectorAll(".btn-tip");
+        for (var i = 0; i < btns.length; i++) {
+            var p = parseFloat(btns[i].getAttribute("data-percent"));
+            if (p === activePercent) btns[i].classList.add("active");
+            else btns[i].classList.remove("active");
+        }
+    }
+
+    function renderTip() {
+        var tipAmount = lastGrandTotal * tipPercent / 100;
+        document.getElementById("tipResult").innerText = "Ciubuc (" + tipPercent + "%): " + tipAmount.toFixed(2) + " lei";
+        document.getElementById("tipResultTotal").innerText = "Total cu ciubuc: " + (lastGrandTotal + tipAmount).toFixed(2) + " LEI";
+    }
+
+    function resetTip() {
+        tipPercent = 0;
+        document.getElementById("tipCustomInput").value = "";
+        highlightTipButtons(null);
+        renderTip();
+    }
+
+    /* ---------- Sortare / Reordonare produse ---------- */
+    function setSortMode(mode) {
+        sortMode = mode;
+        if (mode === "alpha" && reorderMode) {
+            reorderMode = false;
+            updateReorderUI();
+        }
+        document.getElementById("sortAddedBtn").classList.toggle("active", mode === "added");
+        document.getElementById("sortAlphaBtn").classList.toggle("active", mode === "alpha");
+        renderProducts();
+    }
+
+    function toggleReorderMode() {
+        reorderMode = !reorderMode;
+        if (reorderMode && sortMode !== "added") {
+            setSortMode("added");
+        }
+        updateReorderUI();
+        renderProducts();
+    }
+
+    function updateReorderUI() {
+        var btn = document.getElementById("reorderToggleBtn");
+        var hint = document.getElementById("reorderHint");
+        btn.classList.toggle("active", reorderMode);
+        btn.innerText = reorderMode ? "✅ Gata cu reordonarea" : "✋ Reordonează";
+        hint.style.display = reorderMode ? "block" : "none";
+    }
+
+    var dragCard = null;
+    var dragProductId = null;
+    var dragIsActive = false;
+    var longPressTimer = null;
+    var pressStartX = 0;
+    var pressStartY = 0;
+
+    function attachDragHandlers(handle, card, productId) {
+        handle.addEventListener("pointerdown", function(e){
+            if (sortMode !== "added") return;
+            pressStartX = e.clientX;
+            pressStartY = e.clientY;
+            longPressTimer = setTimeout(function(){
+                beginDrag(card, productId, e.pointerId);
+            }, 280);
+
+            var cancelIfMoved = function(ev){
+                if (dragIsActive) return;
+                if (Math.abs(ev.clientY - pressStartY) > 10 || Math.abs(ev.clientX - pressStartX) > 10) {
+                    clearTimeout(longPressTimer);
+                    cleanupEarlyListeners();
+                }
+            };
+            var earlyUp = function(){
+                clearTimeout(longPressTimer);
+                cleanupEarlyListeners();
+            };
+            function cleanupEarlyListeners() {
+                document.removeEventListener("pointermove", cancelIfMoved);
+                document.removeEventListener("pointerup", earlyUp);
+            }
+            document.addEventListener("pointermove", cancelIfMoved);
+            document.addEventListener("pointerup", earlyUp);
+        });
+    }
+
+    function beginDrag(card, productId, pointerId) {
+        saveStateForUndo();
+        dragIsActive = true;
+        dragCard = card;
+        dragProductId = productId;
+        card.classList.add("dragging");
+        try { card.setPointerCapture(pointerId); } catch (e) {}
+
+        document.addEventListener("pointermove", onDragMove);
+        document.addEventListener("pointerup", onDragEnd);
+        document.addEventListener("pointercancel", onDragEnd);
+    }
+
+    function onDragMove(e) {
+        if (!dragIsActive || !dragCard) return;
+        e.preventDefault();
+        var y = e.clientY;
+        var container = document.getElementById("productList");
+        var cards = Array.prototype.slice.call(container.querySelectorAll(".product-card"));
+        for (var i = 0; i < cards.length; i++) {
+            var sib = cards[i];
+            if (sib === dragCard) continue;
+            var rect = sib.getBoundingClientRect();
+            var mid = rect.top + rect.height / 2;
+            if (y < mid) {
+                if (sib.previousElementSibling !== dragCard) {
+                    container.insertBefore(dragCard, sib);
+                    reorderProductsArrayFromDOM();
+                }
+                break;
+            } else if (i === cards.length - 1) {
+                if (sib.nextElementSibling !== dragCard) {
+                    container.insertBefore(dragCard, sib.nextElementSibling);
+                    reorderProductsArrayFromDOM();
+                }
+            }
+        }
+    }
+
+    function onDragEnd() {
+        if (dragCard) dragCard.classList.remove("dragging");
+        dragIsActive = false;
+        dragCard = null;
+        dragProductId = null;
+        document.removeEventListener("pointermove", onDragMove);
+        document.removeEventListener("pointerup", onDragEnd);
+        document.removeEventListener("pointercancel", onDragEnd);
+    }
+
+    function reorderProductsArrayFromDOM() {
+        var container = document.getElementById("productList");
+        var visibleIdsInOrder = Array.prototype.slice.call(container.querySelectorAll(".product-card")).map(function(c){
+            return parseInt(c.getAttribute("data-id"));
+        });
+        var visibleSet = {};
+        for (var v = 0; v < visibleIdsInOrder.length; v++) visibleSet[visibleIdsInOrder[v]] = true;
+
+        var byId = {};
+        for (var i = 0; i < products.length; i++) byId[products[i].id] = products[i];
+
+        var result = [];
+        var insertedVisibleBlock = false;
+        for (var j = 0; j < products.length; j++) {
+            var p = products[j];
+            if (visibleSet[p.id]) {
+                if (!insertedVisibleBlock) {
+                    for (var m = 0; m < visibleIdsInOrder.length; m++) {
+                        result.push(byId[visibleIdsInOrder[m]]);
+                    }
+                    insertedVisibleBlock = true;
+                }
+            } else {
+                result.push(p);
+            }
+        }
+        if (!insertedVisibleBlock) {
+            result = products.slice();
+        }
+        products = result;
+    }
+
+    /* ---------- Persoane ---------- */
+    function initials(name) {
+        var parts = name.trim().split(/\s+/);
+        var s = parts[0].charAt(0);
+        if (parts.length > 1) s += parts[1].charAt(0);
+        return s.toUpperCase();
+    }
+
+    function personTotal(name) {
+        var total = 0;
+        for (var i = 0; i < products.length; i++) total += (products[i].counts[name] || 0) * products[i].price;
+        return total;
+    }
+
+    function addPerson() {
+        var input = document.getElementById("personNameInput");
+        var name = input.value.trim();
+        if (name && people.indexOf(name) === -1) {
+            saveStateForUndo();
+            people.push(name);
+            activePersonIndex = people.length - 1;
+            input.value = "";
+            renderAll();
+            showToast("👤 " + name + " a fost adăugat/ă");
+        }
+    }
+
+    function removePerson(index, event) {
+        if (event) event.stopPropagation();
+        if (people.length <= 1) { alert("Trebuie să existe cel puțin o persoană la masă."); return; }
+        var removedPerson = people[index];
+        if (!confirm("Ștergi pe " + removedPerson + " (doar cantitățile lui/ei, produsele comune rămân)?")) return;
+        saveStateForUndo();
+        people.splice(index, 1);
+        if (index < activePersonIndex) {
+            activePersonIndex--;
+        } else if (index === activePersonIndex && activePersonIndex >= people.length) {
+            activePersonIndex = people.length - 1;
+        }
+        for (var i = 0; i < products.length; i++) delete products[i].counts[removedPerson];
+        consumptionLog = consumptionLog.filter(function(e){ return e.person !== removedPerson; });
+        renderAll();
+        renderConsumptionLog();
+    }
+
+    function selectPerson(index) {
+        activePersonIndex = index;
+        renderPeople();
+        renderProducts();
+    }
+
+    function renderPeople() {
+        var container = document.getElementById("peopleContainer");
+        container.innerHTML = "";
+        for (var i = 0; i < people.length; i++) {
+            (function(index){
+                var name = people[index];
+                var row = document.createElement("div");
+                row.className = "person-row" + (index === activePersonIndex ? " active" : "");
+                row.onclick = function(){ selectPerson(index); };
+
+                var avatar = document.createElement("div");
+                avatar.className = "person-avatar";
+                avatar.innerText = initials(name);
+
+                var mid = document.createElement("div");
+                mid.className = "person-mid";
+                var nameDiv = document.createElement("div");
+                nameDiv.className = "person-name";
+                nameDiv.innerText = name;
+                var totalDiv = document.createElement("div");
+                totalDiv.className = "person-total";
+                totalDiv.innerText = personTotal(name).toFixed(2) + " lei";
+                mid.appendChild(nameDiv);
+                mid.appendChild(totalDiv);
+
+                var actions = document.createElement("div");
+                actions.className = "person-actions";
+
+                var shareBtn = document.createElement("button");
+                shareBtn.className = "btn-icon-round btn-icon-share";
+                shareBtn.innerText = "💬";
+                shareBtn.onclick = function(e){ e.stopPropagation(); sharePersonNote(index); };
+                actions.appendChild(shareBtn);
+
+                if (people.length > 1) {
+                    var delBtn = document.createElement("button");
+                    delBtn.className = "btn-icon-round btn-icon-del";
+                    delBtn.innerText = "✕";
+                    delBtn.onclick = function(e){ removePerson(index, e); };
+                    actions.appendChild(delBtn);
+                }
+
+                row.appendChild(avatar);
+                row.appendChild(mid);
+                row.appendChild(actions);
+                container.appendChild(row);
+            })(i);
+        }
+        document.getElementById("activePersonBanner").innerText = people[activePersonIndex];
+    }
+
+    /* ---------- Produse (catalog comun, cantitati separate) ---------- */
+    function renderProducts() {
+        var container = document.getElementById("productList");
+        container.innerHTML = "";
+        var currentPerson = people[activePersonIndex];
+
+        var visibleProducts = products.filter(function(p){
+            return !(p.hiddenFor && p.hiddenFor[currentPerson]);
+        });
+
+        if (visibleProducts.length === 0) {
+            var hint = document.createElement("div");
+            hint.className = "empty-hint";
+            hint.innerText = products.length === 0
+                ? "Niciun produs. Adaugă unul mai sus."
+                : "Ai șters toate produsele din lista ta. Adaugă unul mai sus (va apărea și la ceilalți).";
+            container.appendChild(hint);
+            calculateTotals();
+            return;
+        }
+
+        var displayList = visibleProducts;
+        if (sortMode === "alpha") {
+            displayList = visibleProducts.slice().sort(function(a, b){
+                return a.name.localeCompare(b.name, "ro", { sensitivity: "base" });
+            });
+        }
+
+        for (var i = 0; i < displayList.length; i++) {
+            (function(product){
+                var countForCurrent = product.counts[currentPerson] || 0;
+                var totalCountAll = 0;
+                var keys = Object.keys(product.counts);
+                for (var k = 0; k < keys.length; k++) totalCountAll += product.counts[keys[k]];
+
+                var card = document.createElement("div");
+                card.className = "product-card";
+                card.setAttribute("data-id", product.id);
+
+                var row1 = document.createElement("div");
+                row1.className = "card-row1";
+
+                if (sortMode === "added") {
+                    var handle = document.createElement("span");
+                    handle.className = "drag-handle";
+                    handle.innerText = "☰";
+                    handle.title = "Ține apăsat și trage pentru a muta produsul";
+                    row1.appendChild(handle);
+                    attachDragHandlers(handle, card, product.id);
+                }
+
+                var nameInput = document.createElement("input");
+                nameInput.type = "text";
+                nameInput.className = "product-name-input";
+                nameInput.value = product.name;
+                nameInput.onchange = function(){ updateProductName(product.id, this.value); };
+
+                var priceInput = document.createElement("input");
+                priceInput.type = "number";
+                priceInput.step = "0.5";
+                priceInput.className = "price-input-inline";
+                priceInput.value = product.price;
+                priceInput.onchange = function(){ updatePrice(product.id, this.value); };
+
+                var leiLabel = document.createElement("span");
+                leiLabel.className = "lei-label";
+                leiLabel.innerText = "lei";
+
+                var btnDelete = document.createElement("button");
+                btnDelete.className = "btn-delete-item";
+                btnDelete.innerText = "🗑️";
+                btnDelete.onclick = function(){ deleteProduct(product.id); };
+
+                row1.appendChild(nameInput);
+                row1.appendChild(priceInput);
+                row1.appendChild(leiLabel);
+                row1.appendChild(btnDelete);
+
+                var row2 = document.createElement("div");
+                row2.className = "card-row2";
+
+                var controls = document.createElement("div");
+                controls.className = "controls";
+
+                var btnMinus = document.createElement("button");
+                btnMinus.className = "btn-action btn-minus";
+                btnMinus.innerText = "-";
+                btnMinus.onclick = function(){ updateCount(product.id, -1); };
+
+                var countSpan = document.createElement("span");
+                countSpan.className = "count";
+                countSpan.innerText = countForCurrent;
+
+                var btnPlus = document.createElement("button");
+                btnPlus.className = "btn-action btn-plus";
+                btnPlus.innerText = "+";
+                btnPlus.onclick = function(){ updateCount(product.id, 1); };
+
+                controls.appendChild(btnMinus);
+                controls.appendChild(countSpan);
+                controls.appendChild(btnPlus);
+
+                var subtotalSpan = document.createElement("span");
+                subtotalSpan.className = "subtotal";
+                subtotalSpan.innerText = (countForCurrent * product.price).toFixed(2) + " lei";
+
+                row2.appendChild(controls);
+                row2.appendChild(subtotalSpan);
+
+                var footer = document.createElement("div");
+                footer.className = "card-footer";
+                footer.innerHTML = 'Cantitate <strong>' + currentPerson + '</strong>: ' + countForCurrent + ' buc | Total masă (toți): ' + totalCountAll + ' buc';
+
+                card.appendChild(row1);
+                card.appendChild(row2);
+                card.appendChild(footer);
+                container.appendChild(card);
+            })(displayList[i]);
+        }
+
+        calculateTotals();
+    }
+
+    function updateCount(productId, change) {
+        var product = null;
+        for (var i = 0; i < products.length; i++) if (products[i].id === productId) { product = products[i]; break; }
+        if (!product) return;
+        saveStateForUndo();
+        if (navigator.vibrate) navigator.vibrate(15);
+        var currentPerson = people[activePersonIndex];
+        if (!product.counts[currentPerson]) product.counts[currentPerson] = 0;
+        if (change > 0) {
+            if (!sessionStartTime) startSessionTimer();
+            product.counts[currentPerson] += 1;
+            logConsumption(currentPerson, product.name);
+        } else if (change < 0 && product.counts[currentPerson] > 0) {
+            product.counts[currentPerson] -= 1;
+            removeLastLogEntry(currentPerson, product.name);
+        }
+        renderProducts();
+        renderPeople();
+        renderSummary();
+    }
+
+    function updatePrice(id, newPrice) {
+        saveStateForUndo();
+        for (var i = 0; i < products.length; i++) if (products[i].id === id) { products[i].price = parseFloat(newPrice) || 0; break; }
+        renderProducts();
+        renderPeople();
+        renderSummary();
+    }
+
+    function updateProductName(id, newName) {
+        newName = newName.trim();
+        if (newName === "") newName = "Produs";
+        saveStateForUndo();
+        for (var i = 0; i < products.length; i++) if (products[i].id === id) { products[i].name = newName; break; }
+        renderProducts();
+        renderSummary();
+    }
+
+    function addCustomProduct() {
+        var nameInput = document.getElementById("customName");
+        var priceInput = document.getElementById("customPrice");
+        var name = nameInput.value.trim();
+        var price = parseFloat(priceInput.value) || 0;
+        if (name !== "") {
+            saveStateForUndo();
+            products.push({ id: nextProductId++, name: name, price: price, counts: {}, hiddenFor: {} });
+            nameInput.value = "";
+            priceInput.value = "";
+            renderProducts();
+            renderSummary();
+            showToast("🛒 " + name + " a fost adăugat la toată lumea");
+        }
+    }
+
+    function deleteProduct(id) {
+        saveStateForUndo();
+        var currentPerson = people[activePersonIndex];
+        for (var i = 0; i < products.length; i++) {
+            if (products[i].id === id) {
+                if (!products[i].hiddenFor) products[i].hiddenFor = {};
+                products[i].hiddenFor[currentPerson] = true;
+                products[i].counts[currentPerson] = 0;
+                break;
+            }
+        }
+        renderProducts();
+        renderPeople();
+        renderSummary();
+        showToast("🗑️ Produs șters din lista ta");
+    }
+
+    function calculateTotals() {
+        var grandTotal = 0;
+        for (var i = 0; i < products.length; i++) {
+            var keys = Object.keys(products[i].counts);
+            for (var k = 0; k < keys.length; k++) grandTotal += products[i].counts[keys[k]] * products[i].price;
+        }
+        document.getElementById("grandTotal").innerText = grandTotal.toFixed(2) + " LEI";
+        lastGrandTotal = grandTotal;
+        renderTip();
+    }
+
+    /* ---------- Sumar ---------- */
+    function getPersonDetails(person) {
+        var total = 0;
+        var itemDetails = [];
+        for (var i = 0; i < products.length; i++) {
+            var count = products[i].counts[person] || 0;
+            if (count > 0) {
+                total += count * products[i].price;
+                itemDetails.push(count + "x " + products[i].name);
+            }
+        }
+        return { total: total, items: itemDetails };
+    }
+
+    function renderSummary() {
+        var container = document.getElementById("summaryContainer");
+        container.innerHTML = "";
+        for (var p = 0; p < people.length; p++) {
+            var person = people[p];
+            var d = getPersonDetails(person);
+
+            var div = document.createElement("div");
+            div.className = "summary-item";
+            var row = document.createElement("div");
+            row.className = "summary-row";
+            var nameSpan = document.createElement("span");
+            nameSpan.className = "summary-name";
+            nameSpan.innerText = person;
+            var valueSpan = document.createElement("span");
+            valueSpan.className = "summary-value";
+            valueSpan.innerText = d.total.toFixed(2) + " lei";
+            row.appendChild(nameSpan);
+            row.appendChild(valueSpan);
+            div.appendChild(row);
+
+            var details = document.createElement("div");
+            details.className = "summary-details";
+            details.innerText = d.items.length > 0 ? d.items.join(", ") : "Nicio comandă";
+            div.appendChild(details);
+
+            container.appendChild(div);
+        }
+    }
+
+    /* ---------- Reset / Șterge ---------- */
+    function resetAllCounts() {
+        if (!confirm("Resetezi toate comenzile (produsele rămân, doar cantitățile devin 0)?")) return;
+        saveStateForUndo();
+        for (var i = 0; i < products.length; i++) products[i].counts = {};
+        consumptionLog = [];
+        sessionSeconds = 0;
+        sessionStartTime = null;
+        stopSessionTimer();
+        document.getElementById("timerDisplay").innerText = "00:00:00";
+        document.getElementById("timerDisplay").classList.remove("paused");
+        document.getElementById("timerStartText").innerText = "Start: --:--";
+        resetTip();
+        renderAll();
+        renderConsumptionLog();
+    }
+
+    function deleteAll() {
+        if (!confirm("Ștergi tot: persoane, produse și comenzi? Nu se poate anula.")) return;
+        saveStateForUndo();
+        people = ["Eu"];
+        activePersonIndex = 0;
+        buildDefaultProducts();
+        consumptionLog = [];
+        sessionSeconds = 0;
+        sessionStartTime = null;
+        stopSessionTimer();
+        document.getElementById("timerDisplay").innerText = "00:00:00";
+        document.getElementById("timerDisplay").classList.remove("paused");
+        document.getElementById("timerStartText").innerText = "Start: --:--";
+        resetTip();
+        sortMode = "added";
+        reorderMode = false;
+        updateReorderUI();
+        document.getElementById("sortAddedBtn").classList.add("active");
+        document.getElementById("sortAlphaBtn").classList.remove("active");
+        renderAll();
+        renderConsumptionLog();
+    }
+
+    /* ---------- Trimitere notă WhatsApp (aliniat monospace, ca un bon real) ---------- */
+    function padRight(str, len) { str = String(str); while (str.length < len) str += " "; return str.length > len ? str.substring(0, len) : str; }
+    function padLeft(str, len) { str = String(str); while (str.length < len) str = " " + str; return str; }
+
+    function shareAllNote() {
+        var grandTotal = 0;
+        var lines = [];
+        lines.push("NOTA DE PLATA");
+        lines.push("Sesiune: " + formatTime(sessionSeconds));
+        lines.push("--------------------------------");
+        for (var p = 0; p < people.length; p++) {
+            var person = people[p];
+            var d = getPersonDetails(person);
+            grandTotal += d.total;
+            lines.push(padRight(person, 18) + padLeft(d.total.toFixed(2) + " lei", 14));
+            if (d.items.length > 0) {
+                for (var i = 0; i < d.items.length; i++) lines.push("  " + d.items[i]);
+            } else {
+                lines.push("  (nicio comanda)");
+            }
+        }
+        lines.push("--------------------------------");
+        lines.push(padRight("SUBTOTAL", 18) + padLeft(grandTotal.toFixed(2) + " lei", 14));
+        if (tipPercent > 0) {
+            var tipAmount = grandTotal * tipPercent / 100;
+            lines.push(padRight("Ciubuc (" + tipPercent + "%)", 18) + padLeft(tipAmount.toFixed(2) + " lei", 14));
+            lines.push(padRight("TOTAL", 18) + padLeft((grandTotal + tipAmount).toFixed(2) + " lei", 14));
+        }
+        var text = "```\n" + lines.join("\n") + "\n```";
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+    }
+
+    function sharePersonNote(index) {
+        var person = people[index];
+        var d = getPersonDetails(person);
+        var lines = ["🍻 Nota pentru " + person, ""];
+        lines.push(d.items.length > 0 ? d.items.join(", ") : "Nicio comandă");
+        lines.push("");
+        lines.push("💰 Total: " + d.total.toFixed(2) + " lei");
+        window.open("https://wa.me/?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+    }
+
+    /* ---------- Bon vizual (imagine) ---------- */
+    function generateReceiptImage() {
+        var width = 380;
+        var lineH = 20;
+        var linesNeeded = 6;
+        for (var p = 0; p < people.length; p++) {
+            var d = getPersonDetails(people[p]);
+            linesNeeded += 1 + Math.max(1, d.items.length);
+        }
+        linesNeeded += tipPercent > 0 ? 6 : 4;
+        var height = 40 + linesNeeded * lineH + 30;
+
+        var canvas = document.createElement("canvas");
+        canvas.width = width; canvas.height = height;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = "#000000";
+        var y = 28;
+        ctx.textAlign = "center";
+        ctx.font = "bold 17px monospace";
+        ctx.fillText("NOTA DE PLATA", width / 2, y); y += 20;
+        ctx.font = "11px monospace";
+        ctx.fillText(new Date().toLocaleString("ro-RO"), width / 2, y); y += 16;
+
+        ctx.textAlign = "left";
+        function dashedLine() {
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.moveTo(15, y); ctx.lineTo(width - 15, y); ctx.stroke();
+            y += 18;
+        }
+        dashedLine();
+
+        var grandTotal = 0;
+        for (var pi = 0; pi < people.length; pi++) {
+            var person = people[pi];
+            var det = getPersonDetails(person);
+            grandTotal += det.total;
+            ctx.font = "bold 13px monospace";
+            ctx.fillText(person, 15, y);
+            ctx.textAlign = "right"; ctx.fillText(det.total.toFixed(2) + " lei", width - 15, y); ctx.textAlign = "left";
+            y += lineH;
+            ctx.font = "11px monospace";
+            if (det.items.length > 0) {
+                for (var ii = 0; ii < det.items.length; ii++) { ctx.fillText("  " + det.items[ii], 15, y); y += lineH; }
+            } else {
+                ctx.fillText("  (nicio comanda)", 15, y); y += lineH;
+            }
+        }
+
+        dashedLine();
+        ctx.font = "13px monospace";
+        ctx.fillText("SUBTOTAL", 15, y); ctx.textAlign = "right"; ctx.fillText(grandTotal.toFixed(2) + " lei", width - 15, y); ctx.textAlign = "left"; y += lineH;
+        if (tipPercent > 0) {
+            var tipAmount = grandTotal * tipPercent / 100;
+            ctx.fillText("Ciubuc (" + tipPercent + "%)", 15, y); ctx.textAlign = "right"; ctx.fillText(tipAmount.toFixed(2) + " lei", width - 15, y); ctx.textAlign = "left"; y += lineH;
+            ctx.font = "bold 15px monospace";
+            ctx.fillText("TOTAL", 15, y); ctx.textAlign = "right"; ctx.fillText((grandTotal + tipAmount).toFixed(2) + " lei", width - 15, y); ctx.textAlign = "left"; y += lineH;
+        }
+        y += 10;
+        ctx.font = "10px monospace"; ctx.textAlign = "center";
+        ctx.fillText("Multumim!", width / 2, y);
+
+        canvas.toBlob(function(blob){
+            if (!blob) { showToast("Nu am putut genera imaginea."); return; }
+            var file = new File([blob], "bon.png", { type: "image/png" });
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: "Nota de plată" }).catch(function(){});
+            } else {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = url; a.download = "bon.png";
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
+                showToast("Bon salvat ca imagine — îl trimiți manual pe WhatsApp 📎");
+            }
+        }, "image/png");
+    }
+
+    /* ---------- Comparare cu bonul de la ospatar ---------- */
+    function handleBillPhoto(e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function(ev){
+            var img = document.getElementById("billPhotoPreview");
+            img.src = ev.target.result;
+            img.style.display = "block";
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function compareBill() {
+        var input = document.getElementById("billAmountInput");
+        var billAmount = parseFloat(input.value);
+        var resultEl = document.getElementById("billCompareResult");
+        if (isNaN(billAmount)) { resultEl.innerHTML = ""; resultEl.className = "bill-compare-result"; return; }
+
+        var subtotal = lastGrandTotal;
+        var withTip = lastGrandTotal + (lastGrandTotal * tipPercent / 100);
+        var diffSub = billAmount - subtotal;
+        var msgLines = [];
+        var isOk = Math.abs(diffSub) < 0.05;
+
+        if (isOk) {
+            msgLines.push("✅ Coincide cu subtotalul din aplicație (" + subtotal.toFixed(2) + " lei).");
+        } else {
+            msgLines.push("⚠️ Față de subtotal (" + subtotal.toFixed(2) + " lei): diferență de " + diffSub.toFixed(2) + " lei.");
+        }
+        if (tipPercent > 0) {
+            var diffTip = billAmount - withTip;
+            if (Math.abs(diffTip) < 0.05) {
+                msgLines.push("✅ Coincide cu totalul + ciubuc (" + withTip.toFixed(2) + " lei).");
+            } else {
+                msgLines.push("Față de total + ciubuc (" + withTip.toFixed(2) + " lei): diferență de " + diffTip.toFixed(2) + " lei.");
+            }
+        }
+        resultEl.innerHTML = msgLines.join("<br>");
+        resultEl.className = "bill-compare-result " + (isOk ? "ok" : "mismatch");
+    }
+
+    /* ---------- Istoric mese ---------- */
+    var diningHistory = [];
+    var histSelectedStars = 0;
+
+    function initHistoryStars() {
+        var stars = document.querySelectorAll("#histStars span");
+        stars.forEach(function(s){
+            s.onclick = function(){
+                histSelectedStars = parseInt(s.getAttribute("data-star"));
+                renderStars();
+            };
+        });
+    }
+
+    function renderStars() {
+        var stars = document.querySelectorAll("#histStars span");
+        stars.forEach(function(s){
+            var v = parseInt(s.getAttribute("data-star"));
+            s.classList.toggle("filled", v <= histSelectedStars);
+        });
+    }
+
+    function saveToHistory() {
+        var restaurant = document.getElementById("histRestaurant").value.trim() || "Restaurant fără nume";
+        var waiterPct = document.getElementById("histWaiterPct").value;
+        var notes = document.getElementById("histNotes").value.trim();
+        var saveMenu = document.getElementById("histSaveMenu").checked;
+        var now = new Date();
+        var tipAmount = lastGrandTotal * tipPercent / 100;
+        var entry = {
+            date: now.toLocaleDateString("ro-RO") + " " + now.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" }),
+            restaurant: restaurant,
+            stars: histSelectedStars,
+            waiterPct: waiterPct,
+            notes: notes,
+            total: (lastGrandTotal + tipAmount).toFixed(2)
+        };
+        diningHistory.unshift(entry);
+        if (saveMenu && restaurant !== "Restaurant fără nume") saveRestaurantMenu(restaurant);
+        renderHistoryList();
+        showToast("Masa a fost salvată în istoric ✅");
+
+        document.getElementById("histRestaurant").value = "";
+        document.getElementById("histNotes").value = "";
+        document.getElementById("menuMatchSuggestion").style.display = "none";
+        histSelectedStars = 0;
+        renderStars();
+    }
+
+    /* ---------- Restaurantele mele (meniuri salvate) ---------- */
+    var savedMenus = [];
+
+    function saveRestaurantMenu(restaurantName) {
+        var items = products.map(function(p){ return { name: p.name, price: p.price }; });
+        var existing = savedMenus.filter(function(m){ return m.restaurant.toLowerCase() === restaurantName.toLowerCase(); })[0];
+        if (existing) {
+            existing.items = items;
+        } else {
+            savedMenus.push({ restaurant: restaurantName, items: items });
+        }
+        renderSavedMenusList();
+    }
+
+    function checkRestaurantMenuMatch() {
+        var name = document.getElementById("histRestaurant").value.trim();
+        var box = document.getElementById("menuMatchSuggestion");
+        if (!name) { box.style.display = "none"; return; }
+        var match = savedMenus.filter(function(m){ return m.restaurant.toLowerCase() === name.toLowerCase(); })[0];
+        if (match) {
+            box.style.display = "block";
+            box.innerHTML = "";
+            var btn = document.createElement("button");
+            btn.className = "btn-load-menu";
+            btn.innerText = "🍽️ Ai fost aici — încarcă meniul (" + match.items.length + " produse)";
+            btn.onclick = function(){ loadRestaurantMenu(match); };
+            box.appendChild(btn);
+        } else {
+            box.style.display = "none";
+        }
+    }
+
+    function loadRestaurantMenu(menuEntry) {
+        saveStateForUndo();
+        var existingNames = products.map(function(p){ return p.name.toLowerCase(); });
+        var added = 0;
+        menuEntry.items.forEach(function(it){
+            if (existingNames.indexOf(it.name.toLowerCase()) === -1) {
+                products.push({ id: nextProductId++, name: it.name, price: it.price, counts: {}, hiddenFor: {} });
+                existingNames.push(it.name.toLowerCase());
+                added++;
+            }
+        });
+        renderProducts();
+        renderSummary();
+        showToast(added > 0 ? "🍽️ " + added + " produse adăugate din meniul salvat" : "Toate produsele erau deja în listă");
+    }
+
+    function renderSavedMenusList() {
+        var container = document.getElementById("savedMenusList");
+        if (!container) return;
+        container.innerHTML = "";
+        if (savedMenus.length === 0) {
+            var hint = document.createElement("div");
+            hint.className = "empty-hint";
+            hint.innerText = "Niciun meniu salvat încă. Bifează opțiunea din Istoric mese când salvezi o masă.";
+            container.appendChild(hint);
+            return;
+        }
+        savedMenus.forEach(function(m, idx){
+            var div = document.createElement("div");
+            div.className = "history-entry";
+            var itemNames = m.items.map(function(it){ return it.name + " (" + it.price.toFixed(2) + " lei)"; }).join(", ");
+            div.innerHTML = "<strong>" + m.restaurant + "</strong> — " + m.items.length + " produse<br><span class='history-notes'>" + itemNames + "</span>";
+
+            var actionsRow = document.createElement("div");
+            actionsRow.className = "history-export-row";
+
+            var loadBtn = document.createElement("button");
+            loadBtn.className = "btn-history-export";
+            loadBtn.innerText = "🍽️ Încarcă";
+            loadBtn.onclick = function(){ loadRestaurantMenu(m); };
+
+            var delBtn = document.createElement("button");
+            delBtn.className = "btn-history-export";
+            delBtn.innerText = "🗑️ Șterge";
+            delBtn.onclick = function(){
+                if (confirm("Ștergi meniul salvat pentru " + m.restaurant + "?")) {
+                    savedMenus.splice(idx, 1);
+                    renderSavedMenusList();
+                }
+            };
+
+            actionsRow.appendChild(loadBtn);
+            actionsRow.appendChild(delBtn);
+            div.appendChild(actionsRow);
+            container.appendChild(div);
+        });
+    }
+
+    function menusToJSON() {
+        return JSON.stringify(savedMenus, null, 2);
+    }
+
+    function copyMenus() {
+        if (savedMenus.length === 0) { showToast("Nu ai niciun meniu salvat încă"); return; }
+        var text = menusToJSON();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){ showToast("Meniuri copiate ✅"); });
+        } else {
+            alert("Copiere indisponibilă pe acest browser.");
+        }
+    }
+
+    function downloadMenus() {
+        if (savedMenus.length === 0) { showToast("Nu ai niciun meniu salvat încă"); return; }
+        var blob = new Blob([menusToJSON()], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = "meniuri-restaurante.json";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Meniuri descărcate ✅");
+    }
+
+    function importMenusFromText() {
+        var ta = document.getElementById("menusImportText");
+        var text = ta.value.trim();
+        if (!text) { showToast("Lipește mai întâi textul exportat data trecută"); return; }
+        try {
+            var parsed = JSON.parse(text);
+            if (!Array.isArray(parsed)) throw new Error("format greșit");
+            savedMenus = parsed;
+            renderSavedMenusList();
+            ta.value = "";
+            showToast("✅ " + savedMenus.length + " meniuri importate");
+        } catch (e) {
+            alert("Textul lipit nu e valid. Asigură-te că ai copiat exact ce ai exportat data trecută (butonul Copiază meniurile).");
+        }
+    }
+
+    function renderHistoryList() {
+        var container = document.getElementById("historyList");
+        container.innerHTML = "";
+        diningHistory.forEach(function(entry){
+            var div = document.createElement("div");
+            div.className = "history-entry";
+            var starsStr = "★".repeat(entry.stars) + "☆".repeat(5 - entry.stars);
+            div.innerHTML = "<strong>" + entry.restaurant + "</strong> — " + entry.date + "<br>" +
+                starsStr + " &nbsp; Ospătari: " + entry.waiterPct + "% &nbsp; Total: " + entry.total + " lei" +
+                (entry.notes ? '<div class="history-notes">' + entry.notes + "</div>" : "");
+            container.appendChild(div);
+        });
+    }
+
+    function historyToText() {
+        var lines = ["ISTORIC MESE", ""];
+        diningHistory.forEach(function(e){
+            lines.push(e.restaurant + " — " + e.date);
+            lines.push("  " + "★".repeat(e.stars) + "☆".repeat(5 - e.stars) + " | Ospătari: " + e.waiterPct + "% | Total: " + e.total + " lei");
+            if (e.notes) lines.push("  Notițe: " + e.notes);
+            lines.push("");
+        });
+        return lines.join("\n");
+    }
+
+    function copyHistory() {
+        var text = historyToText();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){ showToast("Istoric copiat ✅"); });
+        } else {
+            alert("Copiere indisponibilă pe acest browser.");
+        }
+    }
+
+    function downloadHistory() {
+        var text = historyToText();
+        var blob = new Blob([text], { type: "text/plain" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = "istoric-mese.txt";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Istoric descărcat ✅");
+    }
+
+    /* ---------- Radio online (Radio Browser API - gratuit, open source) ---------- */
+    var RADIO_COUNTRIES = [
+        { code: "RO", label: "🇷🇴 România" },
+        { code: "US", label: "🇺🇸 SUA" },
+        { code: "GB", label: "🇬🇧 UK" },
+        { code: "IT", label: "🇮🇹 Italia" },
+        { code: "ES", label: "🇪🇸 Spania" },
+        { code: "DE", label: "🇩🇪 Germania" },
+        { code: "FR", label: "🇫🇷 Franța" },
+        { code: "GR", label: "🇬🇷 Grecia" }
+    ];
+    var RADIO_API_SERVERS = [
+        "https://de1.api.radio-browser.info",
+        "https://nl1.api.radio-browser.info",
+        "https://at1.api.radio-browser.info"
+    ];
+    var radioAudio = null;
+    var radioStations = [];
+    var currentRadioIndex = -1;
+    var radioVolume = 0.7;
+    var radioIsPlaying = false;
+
+    function buildRadioCountryButtons() {
+        var container = document.getElementById("radioCountryButtons");
+        if (!container) return;
+        container.innerHTML = "";
+        RADIO_COUNTRIES.forEach(function(c){
+            var btn = document.createElement("button");
+            btn.className = "btn-country";
+            btn.innerText = c.label;
+            btn.setAttribute("data-code", c.code);
+            btn.onclick = function(){ loadRadioStations(c.code, btn); };
+            container.appendChild(btn);
+        });
+    }
+
+    function loadRadioStations(countryCode, btn) {
+        document.querySelectorAll(".btn-country").forEach(function(b){ b.classList.remove("active"); });
+        if (btn) btn.classList.add("active");
+
+        var listEl = document.getElementById("radioStationList");
+        listEl.innerHTML = '<div class="radio-loading">Se încarcă posturile…</div>';
+
+        tryRadioServers(0, countryCode, listEl);
+    }
+
+    function tryRadioServers(serverIndex, countryCode, listEl) {
+        if (serverIndex >= RADIO_API_SERVERS.length) {
+            listEl.innerHTML = '<div class="radio-loading">Nu am putut încărca lista. Verifică conexiunea la internet și încearcă din nou.</div>';
+            return;
+        }
+        var url = RADIO_API_SERVERS[serverIndex] +
+            "/json/stations/bycountrycodeexact/" + countryCode +
+            "?order=votes&reverse=true&limit=20&hidebroken=true";
+
+        fetch(url)
+            .then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+            .then(function(data){
+                radioStations = (data || []).filter(function(s){ return s.url_resolved || s.url; });
+                renderRadioStations();
+            })
+            .catch(function(){
+                tryRadioServers(serverIndex + 1, countryCode, listEl);
+            });
+    }
+
+    function renderRadioStations() {
+        var listEl = document.getElementById("radioStationList");
+        listEl.innerHTML = "";
+        if (radioStations.length === 0) {
+            listEl.innerHTML = '<div class="radio-loading">Niciun post găsit pentru această țară.</div>';
+            return;
+        }
+        radioStations.forEach(function(st, i){
+            var row = document.createElement("div");
+            row.className = "radio-station-row" + (i === currentRadioIndex ? " active" : "");
+            row.onclick = function(){ playRadioStation(i); };
+
+            var idx = document.createElement("span");
+            idx.className = "idx";
+            idx.innerText = (i + 1);
+
+            var name = document.createElement("span");
+            name.className = "rs-name";
+            name.innerText = st.name ? st.name.trim() : "Post fără nume";
+
+            var tag = document.createElement("span");
+            tag.className = "rs-tag";
+            tag.innerText = st.bitrate ? st.bitrate + " kbps" : "";
+
+            row.appendChild(idx);
+            row.appendChild(name);
+            row.appendChild(tag);
+            listEl.appendChild(row);
+        });
+    }
+
+    function playRadioStation(index) {
+        var st = radioStations[index];
+        if (!st) return;
+        currentRadioIndex = index;
+
+        if (!radioAudio) {
+            radioAudio = new Audio();
+            radioAudio.volume = radioVolume;
+            radioAudio.onplaying = function(){ setRadioPlayingUI(true); };
+            radioAudio.onpause = function(){ setRadioPlayingUI(false); };
+            radioAudio.onerror = function(){
+                setRadioPlayingUI(false);
+                document.getElementById("radioStationMeta").innerText = "Postul nu a putut fi redat — încearcă altul";
+            };
+        }
+        radioAudio.src = st.url_resolved || st.url;
+        document.getElementById("radioStationName").innerText = st.name ? st.name.trim() : "Post radio";
+        document.getElementById("radioStationMeta").innerText = "Se conectează…";
+
+        radioAudio.play().then(function(){
+            document.getElementById("radioStationMeta").innerText =
+                (st.country || "") + (st.bitrate ? " · " + st.bitrate + " kbps" : "");
+        }).catch(function(){
+            setRadioPlayingUI(false);
+            document.getElementById("radioStationMeta").innerText = "Postul nu a putut fi redat — încearcă altul";
+        });
+        renderRadioStations();
+    }
+
+    function toggleRadioPlayback() {
+        if (!radioAudio || currentRadioIndex < 0) {
+            showToast("Alege întâi un post din listă");
+            return;
+        }
+        if (radioIsPlaying) {
+            radioAudio.pause();
+        } else {
+            radioAudio.play().catch(function(){});
+        }
+    }
+
+    function setRadioPlayingUI(isPlaying) {
+        radioIsPlaying = isPlaying;
+        document.getElementById("radioPlayBtn").innerText = isPlaying ? "⏸️" : "▶️";
+        document.getElementById("radioVisualizer").classList.toggle("playing", isPlaying);
+    }
+
+    function setRadioVolume(val) {
+        radioVolume = parseInt(val) / 100;
+        document.getElementById("radioVolumeLabel").innerText = val + "%";
+        if (radioAudio) radioAudio.volume = radioVolume;
+    }
+
+    /* ---------- Ora mondiala ---------- */
+    var WORLD_CITIES = [
+        { city: "🇷🇴 București", tz: "Europe/Bucharest" },
+        { city: "🇬🇧 Londra", tz: "Europe/London" },
+        { city: "🇮🇹 Roma", tz: "Europe/Rome" },
+        { city: "🇪🇸 Madrid", tz: "Europe/Madrid" },
+        { city: "🇩🇪 Berlin", tz: "Europe/Berlin" },
+        { city: "🇺🇸 New York", tz: "America/New_York" },
+        { city: "🇺🇸 Los Angeles", tz: "America/Los_Angeles" },
+        { city: "🇦🇪 Dubai", tz: "Asia/Dubai" },
+        { city: "🇯🇵 Tokyo", tz: "Asia/Tokyo" },
+        { city: "🇦🇺 Sydney", tz: "Australia/Sydney" }
+    ];
+
+    function renderWorldClock() {
+        var grid = document.getElementById("worldClockGrid");
+        if (!grid) return;
+        var now = new Date();
+        if (grid.children.length !== WORLD_CITIES.length) {
+            grid.innerHTML = "";
+            WORLD_CITIES.forEach(function(c){
+                var item = document.createElement("div");
+                item.className = "wc-item";
+                item.innerHTML = '<div class="wc-city">' + c.city + '</div>' +
+                                 '<div class="wc-time"></div>' +
+                                 '<div class="wc-date"></div>';
+                grid.appendChild(item);
+            });
+        }
+        WORLD_CITIES.forEach(function(c, i){
+            var item = grid.children[i];
+            try {
+                item.querySelector(".wc-time").innerText = now.toLocaleTimeString("ro-RO", { timeZone: c.tz, hour: "2-digit", minute: "2-digit" });
+                item.querySelector(".wc-date").innerText = now.toLocaleDateString("ro-RO", { timeZone: c.tz, day: "numeric", month: "short" });
+            } catch (e) {
+                item.querySelector(".wc-time").innerText = "--:--";
+            }
+        });
+    }
+    setInterval(renderWorldClock, 1000);
+
+    /* ---------- Toast ---------- */
+    var toastTimer = null;
+    function showToast(msg) {
+        var el = document.getElementById("toastEl");
+        el.innerText = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2200);
+    }
+
+    /* ---------- Randare completă ---------- */
+    function renderAll() {
+        renderPeople();
+        renderProducts();
+        renderSummary();
+    }
+
+    /* ---------- Inițializare ---------- */
+    buildDefaultProducts();
+    renderAll();
+    updateClock();
+    renderCountdownDisplay();
+    renderTip();
+    adjustBodyPadding();
+    updateUndoRedoUI();
+    initColorWheel();
+    initHistoryStars();
+    initSectionVisibility();
+    renderSavedMenusList();
+    renderConsumptionLog();
+    buildRadioCountryButtons();
+    renderWorldClock();
+</script>
+</body>
+</html>
